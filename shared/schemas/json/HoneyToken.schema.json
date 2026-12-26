@@ -1,0 +1,56 @@
+{
+  "$defs": {
+    "TrapType": {
+      "enum": [
+        "api_key",
+        "decoy_endpoint",
+        "canary_record",
+        "breadcrumb_file"
+      ],
+      "title": "TrapType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1",
+      "default": "1",
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "type": {
+      "$ref": "#/$defs/TrapType"
+    },
+    "value": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "placement": {
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "active": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "type",
+    "value",
+    "label",
+    "placement",
+    "created_at",
+    "active"
+  ],
+  "title": "HoneyToken",
+  "type": "object"
+}

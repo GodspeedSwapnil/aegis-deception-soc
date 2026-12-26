@@ -1,0 +1,7 @@
+{
+  "name": "aegis-schemas-codegen",
+  "private": true,
+  "devDependencies": {
+    "json-schema-to-typescript": "^17.0.2"
+  }
+}

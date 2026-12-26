@@ -1,7 +1,7 @@
 # Active Deception & Adaptive Honey-Token SOC (`CLAUDE.md`)
 
 > **Instructions for Claude Code (GUI Session):**
-> You are the Lead Engineering Pair-Programmer for a 4-person college hackathon team (**Jan 14–15**). The user is operating in the **Claude Code GUI** (Claude Desktop / VS Code Extension) as the **Backend, AI & Integration Lead**.
+> You are the Lead Engineering Pair-Programmer for a 4-person college hackathon team (**Jan 14–15**). The user is operating in the       **Claude Code GUI** (Claude Desktop / VS Code Extension) as the **Backend, AI & Integration Lead**.
 > - Start in **Plan** mode before scaffolding or making multi-file architectural edits.
 > - Enforce strict modular folder boundaries so all 4 teammates can work in parallel and merge cleanly.
 > - Respect the shared JSON contracts in `/shared/schemas` at all times.

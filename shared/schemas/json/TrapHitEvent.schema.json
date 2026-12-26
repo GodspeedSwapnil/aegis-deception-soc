@@ -1,0 +1,134 @@
+{
+  "$defs": {
+    "Attacker": {
+      "additionalProperties": false,
+      "properties": {
+        "fingerprint_id": {
+          "type": "string"
+        },
+        "ip": {
+          "type": "string"
+        },
+        "user_agent": {
+          "type": "string"
+        },
+        "headers_hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fingerprint_id",
+        "ip",
+        "user_agent",
+        "headers_hash"
+      ],
+      "title": "Attacker",
+      "type": "object"
+    },
+    "ContainmentMode": {
+      "enum": [
+        "MONITOR",
+        "TARPIT",
+        "HARD_BLOCK"
+      ],
+      "title": "ContainmentMode",
+      "type": "string"
+    },
+    "RequestInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        },
+        "body_excerpt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "method",
+        "path",
+        "query",
+        "body_excerpt"
+      ],
+      "title": "RequestInfo",
+      "type": "object"
+    },
+    "TrapType": {
+      "enum": [
+        "api_key",
+        "decoy_endpoint",
+        "canary_record",
+        "breadcrumb_file"
+      ],
+      "title": "TrapType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1",
+      "default": "1",
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "token_id": {
+      "type": "string"
+    },
+    "trap_type": {
+      "$ref": "#/$defs/TrapType"
+    },
+    "occurred_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "attacker": {
+      "$ref": "#/$defs/Attacker"
+    },
+    "request": {
+      "$ref": "#/$defs/RequestInfo"
+    },
+    "threat_score": {
+      "maximum": 100,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "mitre_techniques": {
+      "items": {
+        "pattern": "^T\\d{4}(\\.\\d{3})?$",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "detection_latency_ms": {
+      "minimum": 0,
+      "type": "number"
+    },
+    "action_taken": {
+      "$ref": "#/$defs/ContainmentMode"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "token_id",
+    "trap_type",
+    "occurred_at",
+    "attacker",
+    "request",
+    "threat_score",
+    "mitre_techniques",
+    "detection_latency_ms",
+    "action_taken"
+  ],
+  "title": "TrapHitEvent",
+  "type": "object"
+}

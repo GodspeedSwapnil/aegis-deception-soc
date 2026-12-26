@@ -1,0 +1,71 @@
+{
+  "$defs": {
+    "ContainmentMode": {
+      "enum": [
+        "MONITOR",
+        "TARPIT",
+        "HARD_BLOCK"
+      ],
+      "title": "ContainmentMode",
+      "type": "string"
+    },
+    "PolicySetter": {
+      "enum": [
+        "auto",
+        "analyst"
+      ],
+      "title": "PolicySetter",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1",
+      "default": "1",
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "fingerprint_id": {
+      "type": "string"
+    },
+    "mode": {
+      "$ref": "#/$defs/ContainmentMode"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "set_by": {
+      "$ref": "#/$defs/PolicySetter"
+    },
+    "created_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "expires_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "fingerprint_id",
+    "mode",
+    "reason",
+    "set_by",
+    "created_at",
+    "expires_at"
+  ],
+  "title": "ContainmentPolicy",
+  "type": "object"
+}

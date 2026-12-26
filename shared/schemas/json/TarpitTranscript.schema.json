@@ -1,0 +1,102 @@
+{
+  "$defs": {
+    "TarpitRole": {
+      "enum": [
+        "attacker",
+        "tarpit"
+      ],
+      "title": "TarpitRole",
+      "type": "string"
+    },
+    "TarpitSource": {
+      "enum": [
+        "llm",
+        "cache"
+      ],
+      "title": "TarpitSource",
+      "type": "string"
+    },
+    "TarpitTurn": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/TarpitRole"
+        },
+        "content": {
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TarpitSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "at",
+        "role",
+        "content",
+        "source"
+      ],
+      "title": "TarpitTurn",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1",
+      "default": "1",
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "event_id": {
+      "type": "string"
+    },
+    "fingerprint_id": {
+      "type": "string"
+    },
+    "started_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "ended_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "turns": {
+      "items": {
+        "$ref": "#/$defs/TarpitTurn"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "event_id",
+    "fingerprint_id",
+    "started_at",
+    "ended_at",
+    "turns"
+  ],
+  "title": "TarpitTranscript",
+  "type": "object"
+}

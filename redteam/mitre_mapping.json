@@ -1,0 +1,6 @@
+{
+  "api_recon_scanner": { "techniques": [] },
+  "leaked_key_abuse": { "techniques": [] },
+  "canary_exfiltration": { "techniques": [] },
+  "path_traversal_bruteforce": { "techniques": [] }
+}

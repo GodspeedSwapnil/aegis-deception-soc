@@ -1,0 +1,45 @@
+# Ports bind to 127.0.0.1: the decoy app must not be reachable from venue Wi-Fi.
+x-python-health: &python-health
+  interval: 5s
+  timeout: 3s
+  retries: 10
+
+services:
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  target-app:
+    build: { context: ., dockerfile: target-app/Dockerfile }
+    ports: ["127.0.0.1:${TARGET_APP_PORT:-8001}:8001"]
+    healthcheck:
+      <<: *python-health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+
+  backend:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    ports: ["127.0.0.1:${BACKEND_PORT:-8000}:8000"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      TARGET_APP_URL: http://target-app:8001
+    depends_on:
+      redis: { condition: service_healthy }
+      target-app: { condition: service_healthy }
+    healthcheck:
+      <<: *python-health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_BACKEND_WS_URL: ${NEXT_PUBLIC_BACKEND_WS_URL:-ws://localhost:8000/ws/alerts}
+    ports: ["127.0.0.1:${FRONTEND_PORT:-3000}:3000"]
+    depends_on:
+      backend: { condition: service_healthy }

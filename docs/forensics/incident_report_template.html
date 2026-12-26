@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Forensic Incident Report</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; color: #111; }
+    h2 { border-bottom: 1px solid #ccc; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #ccc; padding: 6px; text-align: left; }
+    @media print { body { margin: 0; } }
+  </style>
+</head>
+<body>
+  <h1>Forensic Incident Report</h1>
+  <p>Incident: {{event.id}} &middot; Generated: {{generated_at}}</p>
+
+  <h2>Attacker</h2>
+  <table>
+    <tr><th>Fingerprint</th><td>{{event.attacker.fingerprint_id}}</td></tr>
+    <tr><th>IP</th><td>{{event.attacker.ip}}</td></tr>
+    <tr><th>User agent</th><td>{{event.attacker.user_agent}}</td></tr>
+  </table>
+
+  <h2>Trap hit</h2>
+  <table>
+    <tr><th>Trap type</th><td>{{event.trap_type}}</td></tr>
+    <tr><th>Time (UTC)</th><td>{{event.occurred_at}}</td></tr>
+    <tr><th>Request</th><td>{{event.request.method}} {{event.request.path}}</td></tr>
+    <tr><th>Threat score</th><td>{{event.threat_score}}</td></tr>
+    <tr><th>MITRE ATT&amp;CK</th><td>{{event.mitre_techniques}}</td></tr>
+    <tr><th>Detection latency (ms)</th><td>{{event.detection_latency_ms}}</td></tr>
+  </table>
+
+  <h2>Tarpit transcript</h2>
+  <table>
+    <tr><th>Time</th><th>Role</th><th>Content</th></tr>
+    <tr><td>{{turn.at}}</td><td>{{turn.role}}</td><td>{{turn.content}}</td></tr>
+  </table>
+
+  <h2>Containment</h2>
+  <table>
+    <tr><th>Mode</th><td>{{policy.mode}}</td></tr>
+    <tr><th>Reason</th><td>{{policy.reason}}</td></tr>
+    <tr><th>Set by</th><td>{{policy.set_by}}</td></tr>
+  </table>
+  <!-- Values are attacker-controlled: the renderer must HTML-escape every placeholder. -->
+</body>
+</html>
