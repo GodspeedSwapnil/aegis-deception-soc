@@ -93,3 +93,14 @@ Traditional intrusion detection systems drown security teams in false positives 
 1. **Never block the hot path:** Never call an external LLM synchronously inside the proxy middleware. Detection and fingerprinting must stay **under 30ms**; run LLM enrichment asynchronously or serve from the local cache.
 2. **Offline-first demo:** Every feature must run cleanly on `localhost` without internet access in case hackathon Wi-Fi drops.
 3. **Contract-first changes:** Never change a payload field in `/backend` or `/frontend` without updating `/shared/schemas` first.
+---
+
+## 7. Progress Tracking Rule
+
+- Maintain root `PROGRESS.md` as the single source of truth across sessions.
+- At the end of EVERY completed step or feature, automatically append a concise entry (max 10 lines) containing:
+  - Step name, branch, and status (verified / partial)
+  - Key files added or modified
+  - What tests passed and any remaining blockers/gotchas
+  - Exact next step
+- Keep entries ultra-concise (Caveman style). Never paste full logs or code snippets into `PROGRESS.md`.
