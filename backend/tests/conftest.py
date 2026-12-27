@@ -7,11 +7,19 @@ from fastapi import FastAPI, Request, Response
 from fastapi.testclient import TestClient
 
 from app.config import Settings
+from app.decoys import StaticDecoyHandler
 from app.main import create_app
 from fake_redis import FakeRedis
 
 # Port 1 has no Redis.
-TEST_SETTINGS = Settings(redis_url="redis://127.0.0.1:1/0", target_app_url="http://target.test")
+# Explicit values, so a developer's environment cannot slow the tests or send them online.
+TEST_SETTINGS = Settings(
+    redis_url="redis://127.0.0.1:1/0",
+    target_app_url="http://target.test",
+    auto_tarpit_threshold=85,
+    tarpit_delay_seconds=0.0,
+    tarpit_llm_enabled=False,
+)
 
 
 @dataclass
@@ -84,4 +92,20 @@ def app(upstream):
 @pytest.fixture
 def client(app):
     with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def static_app(upstream):
+    """Step 1 behaviour: traps answer with static decoys and never escalate."""
+    return create_app(
+        TEST_SETTINGS,
+        upstream_transport=httpx.ASGITransport(upstream.app),
+        handler=StaticDecoyHandler(),
+    )
+
+
+@pytest.fixture
+def static_client(static_app):
+    with TestClient(static_app) as test_client:
         yield test_client

@@ -1,4 +1,4 @@
-"""Reverse proxy that inspects every request for honey-token use."""
+"""Reverse proxy that inspects every request for honey-token use and enforces containment."""
 
 import time
 from collections.abc import AsyncIterator, Iterable
@@ -9,9 +9,9 @@ import httpx
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from aegis_schemas import HoneyToken, RequestInfo, TrapHitEvent
+from aegis_schemas import Attacker, ContainmentMode, HoneyToken, RequestInfo, TrapHitEvent
 
-from .bus import TRAP_HITS
+from .bus import TARPIT, TRAP_HITS
 from .decoys import TrapHandler
 from .fingerprint import assess, identify
 from .traps import Probe
@@ -42,16 +42,49 @@ async def proxy(path: str, request: Request) -> Response:
     # Detection and forwarding use the same raw path, so they can never disagree.
     target_path = _target_path(request)
 
-    hit = _detect(request, target_path, body)
+    state = request.app.state
+
+    # No await until containment is settled, or a parallel request could reach the target.
+    started = time.perf_counter()
+    attacker = identify(request.client.host if request.client else "", request.headers.items())
+    policy = state.containment.active(attacker.fingerprint_id)
+    mode = policy.mode if policy else ContainmentMode.MONITOR
+    hit = _detect(request, target_path, body, attacker, mode, started)
     if hit:
-        token, event = hit
-        request.app.state.recent_events.append(event)
-        await request.app.state.bus.publish(TRAP_HITS, event)
-        response = await request.app.state.handler.respond(token, event)
+        state.recent_events.append(hit[1])
+    # Open only if a TARPIT policy has expired. Other exits close it in containment.py.
+    expired = None if mode is ContainmentMode.TARPIT else state.tarpit.end(attacker.fingerprint_id)
+
+    if hit:
+        await state.bus.publish(TRAP_HITS, hit[1])
+    if expired:
+        await state.bus.publish(TARPIT, expired)
+
+    if mode is ContainmentMode.HARD_BLOCK:
+        return JSONResponse({"detail": "Forbidden"}, 403)
+    if mode is ContainmentMode.TARPIT:
+        return await state.tarpit.respond(
+            attacker,
+            _describe(request, target_path, body),
+            _latest_event_id(request, attacker) or policy.id,
+            hit[0].type if hit else None,
+        )
+    if hit:
+        response = await state.handler.respond(*hit)
         if response is not None:
             return response
-
     return await _forward(request, target_path, body)
+
+
+def _latest_event_id(request: Request, attacker: Attacker) -> str | None:
+    return next(
+        (
+            event.id
+            for event in reversed(request.app.state.recent_events)
+            if event.attacker.fingerprint_id == attacker.fingerprint_id
+        ),
+        None,
+    )
 
 
 def _target_path(request: Request) -> bytes:
@@ -60,38 +93,50 @@ def _target_path(request: Request) -> bytes:
     return b"/" + (segments[2] if len(segments) > 2 else b"")
 
 
+def _describe(request: Request, target_path: bytes, body: bytes) -> RequestInfo:
+    return RequestInfo(
+        method=request.method,
+        path=target_path.decode("latin-1"),
+        query=request.scope["query_string"].decode("latin-1"),
+        body_excerpt=body[:BODY_EXCERPT_BYTES].decode("utf-8", errors="replace"),
+    )
+
+
 def _detect(
-    request: Request, target_path: bytes, body: bytes
+    request: Request,
+    target_path: bytes,
+    body: bytes,
+    attacker: Attacker,
+    mode: ContainmentMode,
+    started: float,
 ) -> tuple[HoneyToken, TrapHitEvent] | None:
-    started = time.perf_counter()
-    path = target_path.decode("latin-1")
-    query = request.scope["query_string"].decode("latin-1")
     token = request.app.state.traps.match(
-        Probe(path=path, query=query, header_values=tuple(request.headers.values()), body=body)
+        Probe(
+            path=target_path.decode("latin-1"),
+            query=request.scope["query_string"].decode("latin-1"),
+            header_values=tuple(request.headers.values()),
+            body=body,
+        )
     )
     if token is None:
         return None
-    attacker = identify(request.client.host if request.client else "", request.headers.items())
     score, techniques = assess(token.type)
+    handler: TrapHandler = request.app.state.handler
+    # Existing containment wins over the handler.
+    action = handler.action_for(token, attacker) if mode is ContainmentMode.MONITOR else mode
     latency_ms = (time.perf_counter() - started) * 1000
 
-    handler: TrapHandler = request.app.state.handler
     return token, TrapHitEvent(
         id=f"evt_{uuid4().hex}",
         token_id=token.id,
         trap_type=token.type,
         occurred_at=datetime.now(timezone.utc),
         attacker=attacker,
-        request=RequestInfo(
-            method=request.method,
-            path=path,
-            query=query,
-            body_excerpt=body[:BODY_EXCERPT_BYTES].decode("utf-8", errors="replace"),
-        ),
+        request=_describe(request, target_path, body),
         threat_score=score,
         mitre_techniques=techniques,
         detection_latency_ms=latency_ms,
-        action_taken=handler.action_for(token, attacker),
+        action_taken=action,
     )
 
 

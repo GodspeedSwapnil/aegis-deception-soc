@@ -16,3 +16,13 @@
 - Gotchas: only requests are inspected, so Ray's canary script must send the canary ID. Scores and MITRE IDs are provisional. `/api/*` has no auth, keep it on 127.0.0.1.
 - Scan limits (30 ms budget): body 1 MiB, URL-decoded body 32 KiB, first 1000 query params.
 - Next: test against real Redis (`/health` shows `bus_mode: redis`), then Step 2 tarpit + containment through `TrapHandler` in `decoys.py`.
+
+## Step 2: adaptive tarpit + containment
+- Branch: `feat/backend-tarpit`. Status: partial (real Redis and a real LLM untested).
+- Files: `backend/app/` (new `containment`, `tarpit`; changed `proxy`, `decoys`, `ws`, `main`, `config`), `backend/tests/` (new `test_containment`, `test_tarpit`, `test_enforcement`).
+- Passed: 173 backend + 5 schema tests. Live offline run: trap hit, auto TARPIT, HARD_BLOCK, release; detection about 0.3 ms.
+- API: `/api/containment` (GET, POST, DELETE `/{fingerprint_id}`), `/api/tarpit/transcripts` (`/{fingerprint_id}` = newest), `/ws/tarpit`, `/ws/containment`. Alert sockets unchanged.
+- Gotchas: every seed trap scores 85+, so the first hit tarpits. Ray: use one User-Agent per script, or release between runs. A new User-Agent is a new fingerprint.
+- Gotchas: policies are in memory, so a restart releases everyone. Expiry sends no WebSocket message; the UI must use `expires_at`.
+- LLM is off by default. `TARPIT_*` and `AUTO_TARPIT_THRESHOLD` are not yet in `.env.example` or `docker-compose.yml`.
+- Next: commit and open PR, then wire Ray's scripts and the UI to the new endpoints; test with real Redis.

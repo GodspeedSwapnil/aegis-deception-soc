@@ -6,10 +6,10 @@ import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import proxy, traps, ws
+from . import containment, proxy, tarpit, traps, ws
 from .bus import EventBus, connect
 from .config import Settings, settings
-from .decoys import StaticDecoyHandler, TrapHandler
+from .decoys import TrapHandler
 
 RECENT_EVENTS = 500
 
@@ -18,19 +18,30 @@ def create_app(
     settings: Settings = settings,
     upstream_transport: httpx.AsyncBaseTransport | None = None,
     handler: TrapHandler | None = None,
+    llm_transport: httpx.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.traps = traps.TrapRegistry()
         app.state.recent_events = deque(maxlen=RECENT_EVENTS)
-        app.state.handler = handler or StaticDecoyHandler()
+        app.state.containment = containment.ContainmentEngine()
         app.state.bus = EventBus(connect(settings.redis_url))
         await app.state.bus.start()
         try:
             # trust_env=False: a system proxy setting must not reroute localhost traffic.
-            async with httpx.AsyncClient(
-                base_url=settings.target_app_url, transport=upstream_transport, trust_env=False
-            ) as app.state.upstream:
+            async with (
+                httpx.AsyncClient(
+                    base_url=settings.target_app_url, transport=upstream_transport, trust_env=False
+                ) as app.state.upstream,
+                tarpit.llm_responder(settings, llm_transport) as llm,
+            ):
+                app.state.tarpit = tarpit.Tarpit(app.state.bus, settings.tarpit_delay_seconds, llm)
+                app.state.handler = handler or containment.ContainmentTrapHandler(
+                    app.state.containment,
+                    app.state.tarpit,
+                    app.state.bus,
+                    settings.auto_tarpit_threshold,
+                )
                 yield
         finally:
             await app.state.bus.stop()
@@ -39,10 +50,12 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.frontend_origin],
-        allow_methods=["GET", "POST", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["content-type"],
     )
     app.include_router(traps.router)
+    app.include_router(containment.router)
+    app.include_router(tarpit.router)
     app.include_router(ws.router)
     app.include_router(proxy.router)
 

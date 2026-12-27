@@ -4,6 +4,7 @@ from fastapi import Response
 from fastapi.testclient import TestClient
 
 from aegis_schemas import ContainmentMode, TrapHitEvent
+from app.decoys import StaticDecoyHandler
 from app.main import create_app
 from conftest import TEST_SETTINGS
 from trap_requests import TRAP_REQUESTS
@@ -58,10 +59,10 @@ def test_normal_traffic_is_untouched(client, app, upstream, method, target, body
 
 
 @pytest.mark.parametrize("trap_type", TRAP_REQUESTS)
-def test_each_trap_emits_valid_event(client, app, trap_type):
-    client.request(**TRAP_REQUESTS[trap_type])
+def test_each_trap_emits_valid_event(static_client, static_app, trap_type):
+    static_client.request(**TRAP_REQUESTS[trap_type])
 
-    [recorded] = app.state.recent_events
+    [recorded] = static_app.state.recent_events
     event = TrapHitEvent.model_validate_json(recorded.model_dump_json())
     assert event.schema_version == "1"
     assert event.trap_type == trap_type
@@ -94,9 +95,9 @@ def test_path_traps_never_reach_upstream(client, upstream):
     assert upstream.received == []
 
 
-def test_key_and_canary_are_forwarded(client, upstream):
-    assert client.request(**TRAP_REQUESTS["api_key"]).status_code == 203
-    assert client.request(**TRAP_REQUESTS["canary_record"]).status_code == 203
+def test_key_and_canary_are_forwarded(static_client, upstream):
+    assert static_client.request(**TRAP_REQUESTS["api_key"]).status_code == 203
+    assert static_client.request(**TRAP_REQUESTS["canary_record"]).status_code == 203
     assert len(upstream.received) == 2
 
 
@@ -176,7 +177,11 @@ def test_upstream_failure_still_records_the_hit(error, status):
     def fail(request):
         raise error
 
-    app = create_app(TEST_SETTINGS, upstream_transport=httpx.MockTransport(fail))
+    app = create_app(
+        TEST_SETTINGS,
+        upstream_transport=httpx.MockTransport(fail),
+        handler=StaticDecoyHandler(),
+    )
     with TestClient(app) as client:
         assert client.request(**TRAP_REQUESTS["api_key"]).status_code == status
         assert len(app.state.recent_events) == 1
