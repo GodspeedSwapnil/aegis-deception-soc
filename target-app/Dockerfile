@@ -5,7 +5,8 @@ COPY shared/schemas/python /shared
 COPY target-app/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt /shared
 COPY target-app/app app
-COPY target-app/data data
+# Created here, not copied: a local database must never enter an image layer.
+RUN mkdir -p data
 # SQLite also creates journal files, so nobody (65534) must own the folder, not only the database.
 RUN chown -R 65534:65534 data
 USER nobody

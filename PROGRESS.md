@@ -37,3 +37,13 @@
 - Stored requests are masked (passwords, tokens, API keys, PIN, CVV, card number); active honey tokens stay visible. JSON property names and query names no longer trip traps.
 - Limits: body 10 MiB (413), 5000 policies (analyst containment is never evicted; 409 when full), 200 inactive traps.
 - Next: commit and open PR, then test Compose and real Redis on a machine with Docker.
+
+## Step 3: NovaPay target app
+- Branch: `feat/target-app`. Status: partial (Docker image, Python 3.12 and Compose untested).
+- Files: `target-app/app/` (new `db`, `auth`, `passwords`, `pages`; rewritten `main`), `target-app/tests/`, `pytest.ini`, `requirements-dev.txt`, `Dockerfile` (no longer copies `data/`).
+- Demo logins (username or email / password): `a.fernandes` or `a.fernandes@novapay.example` / `Monsoon#4821`; `meridian` or `accounts@meridian-exports.example` / `Harbour#7350`; `k.iyer` or `k.iyer@novapay.example` / `Filter#2694`.
+- Passed: 68 target-app + 386 backend tests. Live run through `/proxy`: 3 customers log in, browse and pay with 0 alerts; 4 traps gave 4 alerts.
+- API: `/`, `/health`, `/robots.txt`, `/api/auth/{login,logout,me}`, `/api/accounts`, `/api/accounts/{id}`, `/api/transactions`, `/api/payments` (`from_account`, `to_account`, `amount`, `memo`).
+- Ray: `/robots.txt` lists both decoy paths. `/api/accounts?status=dormant` without login reveals the canary ID; the alert fires when a request sends that ID. Account reads by ID are open on purpose.
+- Gotchas: balances survive restarts. To reset, stop the app and delete `target-app/data/novapay.db`. `NOVAPAY_DB_PATH` overrides the path.
+- Next: review and commit, then write Ray's 4 scripts against these endpoints; test the image with Docker.
