@@ -58,3 +58,13 @@
 - Gotchas: the model learns from synthetic data, so confidence is not real accuracy. IP and User-Agent are null for a manual tarpit with no hit. Only the current policy is known, not its history.
 - Ray: `redteam/mitre_mapping.json` has empty technique lists, so `forensics.py` has its own table.
 - Next: review and commit, build the image with Docker, then check the archetypes against Ray's real scripts.
+
+## Step 5: SOC dashboard
+- Branch: `feat/frontend`. Status: partial (Docker image, real Redis and a real projector untested). No packages added.
+- Files: `frontend/src/lib/` (data and network: `config`, `types`, `api`, `ws`, `coalesce`, `state`, `soc-data`), `frontend/src/components/` (visuals, props only), `frontend/app/`, `frontend/tests/`, `tsconfig.json` (`@/*` is now `src/*`).
+- Passed: 15 unit tests (`npm test`), `next build`, `npm run typecheck`. Headless Chrome against live NovaPay + Aegis: 4 traps, containment, expiry, reports, minting, backend restart; no console errors while the backend is up, no external requests.
+- Priyanshu: restyle in `src/components/` and the theme tokens in `app/globals.css`. Only `dashboard.tsx` reads live data.
+- Gotcha: open `http://localhost:3000`, not `127.0.0.1:3000`, or CORS blocks the API (`FRONTEND_ORIGIN`).
+- URLs are baked in at build time: `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_WS_BASE_URL`, else `NEXT_PUBLIC_BACKEND_WS_URL`, else `127.0.0.1:8000`. The first two are not yet in `.env.example`.
+- Gotcha: tarpit turns do not reload forensics; the panel says so and offers Refresh. Clean traffic sends no event, so the NovaPay edge never animates.
+- Next: review and commit, then run Ray's scripts against the dashboard and check it on the projector.
