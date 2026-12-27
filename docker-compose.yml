@@ -27,6 +27,16 @@ services:
     environment:
       REDIS_URL: redis://redis:6379/0
       TARGET_APP_URL: http://target-app:8001
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
+      AUTO_TARPIT_THRESHOLD: ${AUTO_TARPIT_THRESHOLD:-85}
+      TARPIT_DELAY_SECONDS: ${TARPIT_DELAY_SECONDS:-0.5}
+      TARPIT_LLM_ENABLED: ${TARPIT_LLM_ENABLED:-false}
+      TARPIT_LLM_URL: ${TARPIT_LLM_URL:-}
+      TARPIT_LLM_API_KEY: ${TARPIT_LLM_API_KEY:-}
+      TARPIT_LLM_MODEL: ${TARPIT_LLM_MODEL:-}
+      MAX_PROXY_BODY_BYTES: ${MAX_PROXY_BODY_BYTES:-10485760}
+      MAX_POLICIES: ${MAX_POLICIES:-5000}
+      MAX_INACTIVE_TRAPS: ${MAX_INACTIVE_TRAPS:-200}
     depends_on:
       redis: { condition: service_healthy }
       target-app: { condition: service_healthy }

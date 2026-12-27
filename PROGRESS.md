@@ -26,3 +26,14 @@
 - Gotchas: policies are in memory, so a restart releases everyone. Expiry sends no WebSocket message; the UI must use `expires_at`.
 - LLM is off by default. `TARPIT_*` and `AUTO_TARPIT_THRESHOLD` are not yet in `.env.example` or `docker-compose.yml`.
 - Next: commit and open PR, then wire Ray's scripts and the UI to the new endpoints; test with real Redis.
+
+## Step 2b: backend hardening (18 QA + 4 Codex findings)
+- Branch: `fix/backend-hardening`. Status: partial (Docker, Compose startup, target-app image, real Redis and a real LLM untested).
+- Files: new `backend/app/sanitize.py`; all other `backend/app/` modules except `decoys`; `backend/tests/`, `.env.example`, `docker-compose.yml`, `target-app/Dockerfile`, `shared/schemas/test_schemas.py`. Contracts unchanged.
+- Passed: 386 backend + 6 schema tests, 0 OpenAPI warnings. Live run: redirect, 413, masking, release during a tarpit delay.
+- Evasion risk: `novapay_session` or `X-Session-Id` is part of the fingerprint. A contained attacker who adds, changes or drops it (or the User-Agent) becomes a new fingerprint in MONITOR.
+- Consumers: transcript `event_id` is `evt_...`, or `pol_...` for a manual TARPIT with no recorded hit. Handle both. Expiry and policy eviction send no WebSocket message.
+- `detection_latency_ms` covers fingerprint, policy lookup, matching and action. It excludes body read, masking, publishing and tarpit delay. 204 traps with a 2 MiB body took about 39 ms, over the 30 ms budget.
+- Stored requests are masked (passwords, tokens, API keys, PIN, CVV, card number); active honey tokens stay visible. JSON property names and query names no longer trip traps.
+- Limits: body 10 MiB (413), 5000 policies (analyst containment is never evicted; 409 when full), 200 inactive traps.
+- Next: commit and open PR, then test Compose and real Redis on a machine with Docker.

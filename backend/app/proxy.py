@@ -1,8 +1,10 @@
 """Reverse proxy that inspects every request for honey-token use and enforces containment."""
 
+import re
 import time
 from collections.abc import AsyncIterator, Iterable
 from datetime import datetime, timezone
+from urllib.parse import urljoin
 from uuid import uuid4
 
 import httpx
@@ -12,11 +14,12 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from aegis_schemas import Attacker, ContainmentMode, HoneyToken, RequestInfo, TrapHitEvent
 
 from .bus import TARPIT, TRAP_HITS
+from .containment import answer_contained
 from .decoys import TrapHandler
 from .fingerprint import assess, identify
+from .sanitize import sanitize_body, sanitize_query
 from .traps import Probe
 
-BODY_EXCERPT_BYTES = 2048
 METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
 STRIPPED_HEADERS = {
     b"host",
@@ -36,9 +39,10 @@ RawHeaders = list[tuple[bytes, bytes]]
 router = APIRouter()
 
 
-@router.api_route("/proxy/{path:path}", methods=METHODS)
+# Not in the OpenAPI schema: one function for seven methods gives duplicate operation IDs.
+@router.api_route("/proxy/{path:path}", methods=METHODS, include_in_schema=False)
 async def proxy(path: str, request: Request) -> Response:
-    body = await request.body()
+    body, too_large = await _read_body(request)
     # Detection and forwarding use the same raw path, so they can never disagree.
     target_path = _target_path(request)
 
@@ -63,9 +67,11 @@ async def proxy(path: str, request: Request) -> Response:
     if mode is ContainmentMode.HARD_BLOCK:
         return JSONResponse({"detail": "Forbidden"}, 403)
     if mode is ContainmentMode.TARPIT:
-        return await state.tarpit.respond(
+        return await answer_contained(
+            state.containment,
+            state.tarpit,
             attacker,
-            _describe(request, target_path, body),
+            hit[1].request if hit else _describe(request, target_path, body),
             _latest_event_id(request, attacker) or policy.id,
             hit[0].type if hit else None,
         )
@@ -73,7 +79,20 @@ async def proxy(path: str, request: Request) -> Response:
         response = await state.handler.respond(*hit)
         if response is not None:
             return response
+    if too_large:  # checked last, so an oversized body cannot hide a trap hit
+        return JSONResponse({"detail": "Request body too large"}, 413)
     return await _forward(request, target_path, body)
+
+
+async def _read_body(request: Request) -> tuple[bytes, bool]:
+    """Return (body, whether it was cut at the size limit)."""
+    limit = request.app.state.settings.max_proxy_body_bytes
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk[: limit - len(body) + 1]
+        if len(body) > limit:
+            return bytes(body[:limit]), True
+    return bytes(body), False
 
 
 def _latest_event_id(request: Request, attacker: Attacker) -> str | None:
@@ -94,11 +113,13 @@ def _target_path(request: Request) -> bytes:
 
 
 def _describe(request: Request, target_path: bytes, body: bytes) -> RequestInfo:
+    """The request as it is stored, streamed and shown to an LLM: without secrets."""
+    honey_values = request.app.state.traps.secrets()
     return RequestInfo(
         method=request.method,
         path=target_path.decode("latin-1"),
-        query=request.scope["query_string"].decode("latin-1"),
-        body_excerpt=body[:BODY_EXCERPT_BYTES].decode("utf-8", errors="replace"),
+        query=sanitize_query(request.scope["query_string"].decode("latin-1"), honey_values),
+        body_excerpt=sanitize_body(body, honey_values),
     )
 
 
@@ -161,7 +182,29 @@ async def _forward(request: Request, target_path: bytes, body: bytes) -> Respons
 
     response = StreamingResponse(_stream(upstream), upstream.status_code)
     response.raw_headers = _end_to_end(upstream.headers.raw)
+    if 300 <= upstream.status_code < 400:
+        response.raw_headers = [
+            (name, _public_location(value, upstream_request.url) if name == b"location" else value)
+            for name, value in response.raw_headers
+        ]
     return response
+
+
+def _public_location(location: bytes, requested: httpx.URL) -> bytes:
+    """Keep a redirect to the target behind the proxy, so it cannot lead around detection."""
+    if not location:
+        return location
+    try:
+        # A relative location refers to the requested URL, not to the public /proxy one.
+        text = urljoin(str(requested), location.decode("latin-1"))
+        url = httpx.URL(text)
+    except (ValueError, httpx.InvalidURL):
+        return location
+    if (url.scheme, url.host, url.port) != (requested.scheme, requested.host, requested.port):
+        return location
+    # Cut the origin from the text: rebuilding it from the parsed URL could change its encoding.
+    rest = re.sub(r"^[^/?#]*//[^/?#]*", "", text).encode("latin-1")
+    return b"/proxy" + (rest if rest.startswith(b"/") else b"/" + rest)
 
 
 async def _stream(upstream: httpx.Response) -> AsyncIterator[bytes]:

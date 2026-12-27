@@ -1,10 +1,14 @@
 import time
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from fastapi.testclient import TestClient
 
 from aegis_schemas import ContainmentPolicy
-from app.containment import ContainmentEngine
+from app.containment import ContainmentEngine, PolicyStoreFull
+from app.main import create_app
+from conftest import TEST_SETTINGS
 
 FP = "fp_0123456789abcdef"
 
@@ -79,3 +83,62 @@ def test_escalation_never_replaces_containment(mode, expected):
     engine.escalate(FP, "trap hit")
     assert engine.active(FP).mode == expected
     assert (engine.active(FP) == before) is (mode != "MONITOR")
+
+
+def test_full_store_evicts_weakest_first():
+    evicted = []
+    engine = ContainmentEngine(max_policies=3, on_evict=evicted.append)
+    engine.set("blocked", "HARD_BLOCK", "x", "analyst")
+    engine.escalate("auto", "x")
+    engine.set("watched", "MONITOR", "x", "analyst")
+
+    engine.escalate("new1", "x")
+    engine.escalate("new2", "x")
+    assert evicted == ["watched", "auto"]
+    assert {policy.fingerprint_id for policy in engine.list()} == {"blocked", "new1", "new2"}
+
+
+def test_analyst_containment_is_never_evicted():
+    engine = ContainmentEngine(max_policies=2)
+    engine.set("a", "HARD_BLOCK", "x", "analyst")
+    engine.set("b", "TARPIT", "x", "analyst")
+    with pytest.raises(PolicyStoreFull):
+        engine.set("c", "HARD_BLOCK", "x", "analyst")
+    engine.set("a", "TARPIT", "update still works", "analyst")
+    engine.escalate("d", "a trap hit is always contained")
+    engine.escalate("e", "x")
+    assert {policy.fingerprint_id for policy in engine.list()} == {"a", "b", "e"}
+
+
+def test_expired_policies_make_room():
+    engine = ContainmentEngine(max_policies=1)
+    engine.set("a", "HARD_BLOCK", "x", "analyst", expires_at=after(0.02))
+    time.sleep(0.04)
+    engine.set("b", "HARD_BLOCK", "x", "analyst")
+    assert [policy.fingerprint_id for policy in engine.list()] == ["b"]
+
+
+def test_full_store_is_409(upstream):
+    with TestClient(create_app(replace(TEST_SETTINGS, max_policies=1))) as client:
+        assert post(client).status_code == 200
+        assert post(client, fingerprint_id="fp_ffffffffffffffff").status_code == 409
+
+
+def test_analyst_cannot_take_over_the_overflow_slot():
+    evicted = []
+    engine = ContainmentEngine(max_policies=2, on_evict=evicted.append)
+    engine.set("a", "HARD_BLOCK", "x", "analyst")
+    engine.set("b", "HARD_BLOCK", "x", "analyst")
+    engine.escalate("overflow", "x")
+
+    for fingerprint_id in ("c", "overflow"):
+        with pytest.raises(PolicyStoreFull):
+            engine.set(fingerprint_id, "HARD_BLOCK", "x", "analyst")
+    # A refused change must not free anyone, including the attacker it was about.
+    assert {policy.fingerprint_id for policy in engine.list()} == {"a", "b", "overflow"}
+    assert evicted == []
+
+    engine.release("a")
+    engine.set("c", "HARD_BLOCK", "x", "analyst")
+    assert {policy.fingerprint_id for policy in engine.list()} == {"b", "c"}
+    assert evicted == ["overflow"]

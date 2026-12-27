@@ -111,3 +111,15 @@ async def test_unsubscribed_queue_gets_nothing():
         pass
     await bus.publish(CONTAINMENT, policy("p1"))
     assert queue.empty()
+
+
+async def test_publish_without_a_redis_receiver_is_delivered_locally_once(bus, fake):
+    with bus.subscribe(CONTAINMENT) as queue:
+        fake.connections.clear()  # Redis dropped our subscription, but we have not noticed yet
+        await bus.publish(CONTAINMENT, policy("p1"))
+        assert await receive(queue) == "p1"
+        await wait_for_mode(bus, "redis")
+        await bus.publish(CONTAINMENT, policy("p2"))
+        assert await receive(queue) == "p2"
+        await asyncio.sleep(0.05)
+        assert queue.empty()

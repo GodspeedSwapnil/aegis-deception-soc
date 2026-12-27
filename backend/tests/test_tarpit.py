@@ -174,3 +174,42 @@ def test_env_file_keeps_the_honey_key_when_llm_is_on():
     response, turn = llm_run(lambda request: completion("DB=1"), ["breadcrumb_file"])
     assert HONEY_KEY in response.text
     assert turn["source"] == "cache"
+
+
+@pytest.mark.parametrize("amount", ["true", "false"])
+def test_boolean_amount_uses_the_fallback(amount):
+    reply = cached_reply(info("POST", "/api/payments", body=f'{{"amount": {amount}}}'))
+    assert json.loads(reply.body)["amount"] == 2500
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "null", "[]", "1", "{}", '{"error": "no"}', '{"status": "ok"}', '{"users": "none"}',
+        '{"users": [], "extra": 1}', '{"users": [], "total": NaN}', '{"users": [], "total": 1e999}',
+        '{"users": [], "total": true}', '{"users": [{"id": Infinity}]}',
+    ],
+)
+def test_llm_answer_with_the_wrong_shape_falls_back_to_cache(content):
+    response, turn = llm_run(lambda request: completion(content))
+    assert response.json()["users"][0]["id"] == 1001
+    assert turn["source"] == "cache"
+
+
+def test_llm_never_sees_masked_values():
+    prompts = []
+
+    def answer(request):
+        prompts.append(request.content.decode())
+        return completion("no")
+
+    app = create_app(
+        LLM_SETTINGS,
+        upstream_transport=httpx.MockTransport(lambda request: httpx.Response(500)),
+        llm_transport=httpx.MockTransport(answer),
+    )
+    with TestClient(app) as client:
+        client.request(**TRAP_REQUESTS["decoy_endpoint"])
+        client.post("/proxy/login?token=hunter2", json={"password": "hunter3", "user": "eve"})
+    assert "eve" in prompts[-1]
+    assert "hunter" not in "".join(prompts)

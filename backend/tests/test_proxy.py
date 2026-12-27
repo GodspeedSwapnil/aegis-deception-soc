@@ -1,3 +1,7 @@
+import json
+import warnings
+from dataclasses import replace
+
 import httpx
 import pytest
 from fastapi import Response
@@ -204,3 +208,111 @@ def test_custom_handler(upstream):
         assert client.request(**TRAP_REQUESTS["api_key"]).status_code == 403
         assert app.state.recent_events[0].action_taken == "HARD_BLOCK"
     assert upstream.received == []
+
+
+def test_openapi_has_no_warnings():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        schema = create_app(TEST_SETTINGS).openapi()
+    assert "/proxy/{path}" not in schema["paths"]
+    assert "/api/containment" in schema["paths"]
+
+
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+@pytest.mark.parametrize(
+    "location, expected",
+    [
+        ("/login?next=%2Fa%20b&x=1#top", "/proxy/login?next=%2Fa%20b&x=1#top"),
+        ("http://target.test/a%2Fb?q=1", "/proxy/a%2Fb?q=1"),
+        ("http://TARGET.test:80", "/proxy/"),
+        ("http://target.test?q=1", "/proxy/?q=1"),
+        ("//target.test/a", "/proxy/a"),
+        ("http://target.test:81/a", "http://target.test:81/a"),
+        ("https://target.test/a", "https://target.test/a"),
+        ("http://target.test.evil.test/a", "http://target.test.evil.test/a"),
+        ("//evil.test/a", "//evil.test/a"),
+        ("next/page", "/proxy/next/page"),
+        ("http://[bad", "http://[bad"),
+    ],
+)
+def test_redirects_stay_behind_the_proxy(status, location, expected):
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(
+            status, headers={"location": location}, stream=httpx.ByteStream(b"")
+        )
+    )
+    with TestClient(create_app(TEST_SETTINGS, transport), follow_redirects=False) as client:
+        response = client.get("/proxy/x")
+    assert (response.status_code, response.headers["location"]) == (status, expected)
+
+
+def test_location_of_a_created_resource_is_untouched():
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(
+            201, headers={"location": "/items/1"}, stream=httpx.ByteStream(b"")
+        )
+    )
+    with TestClient(create_app(TEST_SETTINGS, transport)) as client:
+        assert client.post("/proxy/items").headers["location"] == "/items/1"
+
+
+def test_body_limit(upstream):
+    app = create_app(
+        replace(TEST_SETTINGS, max_proxy_body_bytes=100),
+        upstream_transport=httpx.ASGITransport(upstream.app),
+    )
+    with TestClient(app) as client:
+        assert client.post("/proxy/upload", content=b"x" * 100).status_code == 203
+        assert client.post("/proxy/upload", content=b"x" * 101).status_code == 413
+        chunked = client.post("/proxy/upload", content=iter([b"x" * 60, b"x" * 60]))
+        assert chunked.status_code == 413
+        assert len(upstream.received) == 1
+        assert not app.state.recent_events
+
+        # An oversized body must not hide a trap hit or lift containment.
+        client.post(TRAP_REQUESTS["decoy_endpoint"]["url"], content=b"x" * 101)
+        assert app.state.recent_events[0].action_taken == "TARPIT"
+        assert client.post("/proxy/upload", content=b"x" * 101).status_code == 200
+    assert len(upstream.received) == 1
+
+
+def test_stored_request_is_masked_but_forwarded_intact(static_client, static_app, upstream):
+    key = TRAP_REQUESTS["api_key"]["headers"]["X-API-Key"]
+    body = json.dumps({"password": "hunter2", "api_token": key, "amount": 10}).encode()
+    static_client.post("/proxy/login?pin=1234&page=2", content=body)
+
+    [seen] = upstream.received
+    assert (seen.body, seen.query) == (body, b"pin=1234&page=2")
+    [event] = static_app.state.recent_events
+    assert event.request.query == "pin=[REDACTED]&page=2"
+    assert json.loads(event.request.body_excerpt) == {
+        "password": "[REDACTED]", "api_token": key, "amount": 10,
+    }
+
+
+def test_transcript_is_masked(client):
+    client.request(**TRAP_REQUESTS["decoy_endpoint"])
+    client.post("/proxy/login", data={"user": "eve", "password": "hunter2"})
+    [transcript] = client.get("/api/tarpit/transcripts").json()
+    assert transcript["turns"][-2]["content"].endswith("user=eve&password=[REDACTED]")
+
+
+@pytest.mark.parametrize(
+    "location, expected",
+    [
+        ("../login", "/proxy/a/login"),
+        ("../../../../login?next=%2Fa#top", "/proxy/login?next=%2Fa#top"),
+        ("next%2Fpage", "/proxy/a/b/next%2Fpage"),
+        ("?page=2", "/proxy/a/b/c?page=2"),
+        ("../..//evil.test/x", "/proxy/evil.test/x"),
+        ("", ""),
+    ],
+)
+def test_relative_redirects_resolve_against_the_upstream_url(location, expected):
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(
+            302, headers={"location": location}, stream=httpx.ByteStream(b"")
+        )
+    )
+    with TestClient(create_app(TEST_SETTINGS, transport), follow_redirects=False) as client:
+        assert client.get("/proxy/a/b/c?q=1").headers["location"] == expected

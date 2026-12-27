@@ -1,9 +1,14 @@
+from dataclasses import replace
 from urllib.parse import quote
 
+import httpx
 import pytest
+from fastapi.testclient import TestClient
 
 from aegis_schemas import HoneyToken, TrapType
+from app.main import create_app
 from app.traps import MintTrap, Probe, TrapRegistry, normalize_path
+from conftest import TEST_SETTINGS
 
 DECOY = "/api/v1/admin/export-users"
 FILE = "/backup/.env.production.bak"
@@ -151,3 +156,90 @@ def test_delete_unknown_is_404(client):
 def test_unsafe_mint_is_422(client, override):
     body = {"type": "api_key", "label": "x", "placement": "x", **override}
     assert client.post("/api/traps", json=body).status_code == 422
+
+
+@pytest.mark.parametrize("trap_type", ["api_key", "canary_record"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        "account_type", "transaction_id", "authorization", "savings account", "iso8601_date",
+        "account_number_2024", "2026-01-14T10:00:00", "aaaaaaaaaaaa", "111111111111",
+        " nvp_live_4f9c2b7e8a1d6035c2e8",
+    ],
+)
+def test_indistinct_secret_is_422(client, trap_type, value):
+    body = {"type": trap_type, "label": "x", "placement": "x", "value": value}
+    assert client.post("/api/traps", json=body).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["ACC-ABCD-10000-FF", "nvp_live_aaaaaaaaaaaaaaaaaaaa", "3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b"],
+)
+def test_distinctive_secret_is_accepted(value):
+    assert MintTrap(type="canary_record", label="x", placement="x", value=value).value == value
+
+
+@pytest.mark.parametrize(
+    "request_probe",
+    [
+        probe(body=b'{"account_type": "savings"}'),
+        probe(body=f'{{"{CANARY}": "savings"}}'.encode()),
+        probe(body=f'[{{"a": {{"{KEY}": 1}}}}]'.encode()),
+        probe(query=f"{KEY}=1"),
+    ],
+)
+def test_field_names_do_not_match(registry, request_probe):
+    assert registry.match(request_probe) is None
+
+
+@pytest.mark.parametrize(
+    "request_probe",
+    [
+        probe(body=f'{{"a": [{{"b": "x {CANARY}"}}]}}'.encode()),
+        probe(body=f'{{"id": "{CANARY}", "id": "x"}}'.encode()),
+        probe(body=b'{"id": "ACC-7F3K-99421-Q\\u0058"}'),
+        probe(body=f'{{"id": "{CANARY.replace("-", "%2D")}"}}'.encode()),
+        probe(body=f'{{"id": "{CANARY}", '.encode()),
+        probe(body=b'{"pad": "' + b"x" * 40_000 + f'", "id": "{CANARY}"}}'.encode()),
+        probe(query=CANARY),
+        probe(query="a=1&" * 5000 + f"id={CANARY}"),
+    ],
+)
+def test_values_match_wherever_they_are(registry, request_probe):
+    assert registry.match(request_probe).type == TrapType.CANARY_RECORD
+
+
+def test_deactivated_tokens_are_capped():
+    registry = TrapRegistry(max_inactive=2)
+    active = {token.id for token in registry.list()}
+    minted = [
+        registry.mint(MintTrap(type="api_key", label=str(n), placement="x")).id for n in range(5)
+    ]
+    for token_id in minted:
+        registry.deactivate(token_id, referenced={minted[0]})
+    kept = {token.id for token in registry.list()}
+    assert kept == active | {minted[0], minted[4]}
+
+
+def test_token_named_by_an_event_survives_the_cap(upstream):
+    app = create_app(
+        replace(TEST_SETTINGS, max_inactive_traps=0),
+        upstream_transport=httpx.ASGITransport(upstream.app),
+    )
+    with TestClient(app) as client:
+        client.get("/proxy" + DECOY)
+        client.delete("/api/traps/trap_decoy_endpoint_01")
+        client.delete("/api/traps/trap_api_key_01")
+        ids = [token["id"] for token in client.get("/api/traps").json()]
+    assert "trap_decoy_endpoint_01" in ids
+    assert "trap_api_key_01" not in ids
+
+
+def test_matching_does_not_normalize_token_paths_again(registry, monkeypatch):
+    for number in range(50):
+        registry.mint(MintTrap(type="decoy_endpoint", label=str(number), placement="x"))
+    calls = []
+    monkeypatch.setattr("app.traps.normalize_path", lambda raw: calls.append(raw) or "/none")
+    registry.match(probe("/x"))
+    assert calls == ["/x"]

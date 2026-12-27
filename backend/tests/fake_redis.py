@@ -23,9 +23,10 @@ class FakeRedis:
         self.check()
         if self.publish_fails:
             raise RedisConnectionError("publish failed")
-        for connection in self.connections:
-            if channel in connection.channels:
-                connection.inbox.put_nowait({"type": "message", "channel": channel, "data": data})
+        receivers = [c for c in self.connections if channel in c.channels]
+        for connection in receivers:
+            connection.inbox.put_nowait({"type": "message", "channel": channel, "data": data})
+        return len(receivers)
 
     def pubsub(self):
         return FakePubSub(self)

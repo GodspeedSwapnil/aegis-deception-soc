@@ -62,10 +62,12 @@ class EventBus:
         payload = message.model_dump_json()
         if self.mode == "redis":
             try:
-                await self._redis.publish(channel, payload)
-                return
+                if await self._redis.publish(channel, payload):
+                    return
+                # Nobody received it, not even our own relay: the subscription is gone.
             except (RedisError, OSError):
-                self.mode = "memory"
+                pass
+            self.mode = "memory"  # also makes the relay reconnect
         self._deliver(channel, payload)
 
     @contextmanager

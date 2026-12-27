@@ -50,3 +50,25 @@ def test_missing_user_agent():
 )
 def test_assess(trap_type, expected):
     assert assess(trap_type) == expected
+
+
+def fingerprint(*extra):
+    return identify("10.0.0.1", [*HEADERS, *extra]).fingerprint_id
+
+
+@pytest.mark.parametrize(
+    "session",
+    [
+        lambda value: ("Cookie", f"theme=dark; novapay_session={value}"),
+        lambda value: ("X-Session-Id", value),
+    ],
+)
+def test_sessions_are_told_apart(session):
+    assert fingerprint(session("alice")) == fingerprint(session("alice"))
+    assert len({fingerprint(), fingerprint(session("alice")), fingerprint(session("bob"))}) == 3
+    assert "alice" not in identify("10.0.0.1", [*HEADERS, session("alice")]).model_dump_json()
+
+
+def test_without_a_session_the_fingerprint_is_unchanged():
+    assert fingerprint() == "fp_ded2b7b0a319ac1c"
+    assert fingerprint(("Cookie", "theme=dark; novapay_session=")) == fingerprint()

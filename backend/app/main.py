@@ -22,9 +22,9 @@ def create_app(
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        app.state.traps = traps.TrapRegistry()
+        app.state.settings = settings
+        app.state.traps = traps.TrapRegistry(settings.max_inactive_traps)
         app.state.recent_events = deque(maxlen=RECENT_EVENTS)
-        app.state.containment = containment.ContainmentEngine()
         app.state.bus = EventBus(connect(settings.redis_url))
         await app.state.bus.start()
         try:
@@ -36,6 +36,9 @@ def create_app(
                 tarpit.llm_responder(settings, llm_transport) as llm,
             ):
                 app.state.tarpit = tarpit.Tarpit(app.state.bus, settings.tarpit_delay_seconds, llm)
+                app.state.containment = containment.ContainmentEngine(
+                    settings.max_policies, on_evict=app.state.tarpit.end
+                )
                 app.state.handler = handler or containment.ContainmentTrapHandler(
                     app.state.containment,
                     app.state.tarpit,
@@ -51,7 +54,9 @@ def create_app(
         CORSMiddleware,
         allow_origins=[settings.frontend_origin],
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["content-type"],
+        allow_headers=[
+            "Content-Type", "Authorization", "X-API-Key", "X-Requested-With", "X-Session-Id",
+        ],
     )
     app.include_router(traps.router)
     app.include_router(containment.router)

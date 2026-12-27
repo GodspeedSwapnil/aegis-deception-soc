@@ -1,8 +1,14 @@
+import asyncio
 import time
+from types import SimpleNamespace
 
 import pytest
+from fastapi import WebSocketDisconnect
 
 from aegis_schemas import ContainmentPolicy, TarpitTranscript, TrapHitEvent
+from app.bus import CONTAINMENT, EventBus
+from app.ws import live_containment
+from fake_redis import FakeRedis
 from trap_requests import TRAP_REQUESTS
 
 
@@ -101,3 +107,46 @@ def test_tarpit_socket_gets_each_turn_and_the_close(client):
     assert full.ended_at is None
     assert closed.id == full.id
     assert closed.ended_at is not None
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("error", [OSError("gone"), WebSocketDisconnect(1006)])
+async def test_failed_send_releases_the_subscription(error):
+    bus = EventBus(FakeRedis())  # not started: memory mode
+
+    class DeadSocket:
+        app = SimpleNamespace(state=SimpleNamespace(bus=bus))
+        accepted = asyncio.Event()
+
+        async def accept(self):
+            self.accepted.set()
+
+        async def send_text(self, text):
+            raise error
+
+        async def receive(self):
+            await asyncio.Event().wait()  # the disconnect never arrives
+
+    socket = DeadSocket()
+    feed = asyncio.create_task(live_containment(socket))
+    await socket.accepted.wait()
+    assert bus.subscriber_count == 1
+    await bus.publish(CONTAINMENT, ContainmentPolicy(
+        id="pol_1", fingerprint_id="fp_1", mode="MONITOR", reason="test", set_by="auto",
+        created_at="2027-01-14T10:00:00Z", expires_at=None,
+    ))
+    await asyncio.wait_for(feed, 1)
+    assert bus.subscriber_count == 0
+
+
+def test_cors_allows_the_headers_browsers_send(client):
+    headers = "content-type,authorization,x-api-key,x-requested-with,x-session-id"
+    response = client.options(
+        "/api/containment",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": headers,
+        },
+    )
+    assert response.status_code == 200

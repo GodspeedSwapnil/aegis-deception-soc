@@ -1,7 +1,10 @@
 """Honey-token registry: seeds, request matching, and the REST API."""
 
+import json
 import posixpath
+import re
 import secrets
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Self
@@ -15,9 +18,14 @@ from aegis_schemas import HoneyToken, TrapType
 # Limits keep hostile requests inside the 30 ms detection budget.
 BODY_SCAN_BYTES = 1024 * 1024
 URL_DECODE_CHARS = 32 * 1024  # URL-decoding costs far more than a plain search
-MAX_QUERY_PARAMS = 1000
+JSON_PARSE_CHARS = 32 * 1024  # larger JSON is searched as plain text
+MAX_QUERY_PARAMS = 1000  # for path traps only; every parameter is searched for secrets
 
 MIN_SECRET_LENGTH = 12
+MIN_RANDOM_CHARS = 8
+MIN_DISTINCT_CHARS = 5
+NOVAPAY_SECRET = re.compile(r"nvp_live_[0-9a-f]{20}|ACC-[0-9A-Z]{4}-\d{5}-[0-9A-Z]{2}")
+ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 PATH_TYPES = {TrapType.DECOY_ENDPOINT, TrapType.BREADCRUMB_FILE}
 
 # When one request matches several traps, the first type here wins.
@@ -60,6 +68,23 @@ def normalize_path(raw: str) -> str:
     return posixpath.normpath("/" + "/".join(segments)).casefold()
 
 
+def is_distinctive(value: str) -> bool:
+    """Whether a secret is random enough that normal traffic never contains it."""
+    if NOVAPAY_SECRET.fullmatch(value):
+        return True
+    if len(value) < MIN_SECRET_LENGTH or re.search(r"\s", value) or ISO_DATE.search(value):
+        return False
+    # Words such as "account" or "number" do not count: only parts that contain a digit do.
+    random_part = "".join(
+        part for part in re.findall(r"[a-z0-9]+", value.lower()) if re.search(r"\d", part)
+    )
+    return (
+        re.search(r"[a-z]", value.lower()) is not None
+        and len(random_part) >= MIN_RANDOM_CHARS
+        and len(set(random_part)) >= MIN_DISTINCT_CHARS
+    )
+
+
 def _generate_value(trap_type: TrapType) -> str:
     match trap_type:
         case TrapType.API_KEY:
@@ -88,8 +113,11 @@ class MintTrap(BaseModel):
         if self.type in PATH_TYPES:
             if not self.value.startswith("/") or normalize_path(self.value) == "/":
                 raise ValueError("value must be a path below /")
-        elif len(self.value.strip()) < MIN_SECRET_LENGTH:
-            raise ValueError(f"value must be at least {MIN_SECRET_LENGTH} characters")
+        elif not is_distinctive(self.value):
+            raise ValueError(
+                f"value must have at least {MIN_SECRET_LENGTH} characters, no spaces, and a random "
+                f"part with letters and digits, for example {SEED_API_KEY}"
+            )
         return self
 
 
@@ -111,8 +139,35 @@ def _match_key(trap_type: TrapType, value: str) -> str:
     return normalize_path(value) if trap_type in PATH_TYPES else value
 
 
+def _json_values(text: str) -> str | None:
+    """Every string value in a JSON body, without the property names. None if not JSON."""
+    if len(text) > JSON_PARSE_CHARS or text.lstrip()[:1] not in ("{", "["):
+        return None
+    try:
+        # A list of pairs, not a dict: a dict would drop duplicate names.
+        nodes = [json.loads(text, object_pairs_hook=lambda pairs: [value for _, value in pairs])]
+    except (ValueError, RecursionError):
+        return None
+    values = []
+    while nodes:
+        node = nodes.pop()
+        if isinstance(node, list):
+            nodes.extend(node)
+        elif isinstance(node, str):
+            values.append(node)
+    return "\n".join(values)
+
+
+def _query_values(query: str) -> str:
+    """Raw values, without the parameter names. A parameter without "=" counts as a value."""
+    fields = (field.partition("=") for field in query.split("&"))
+    return "\n".join(value if separator else name for name, separator, value in fields)
+
+
 class TrapRegistry:
-    def __init__(self) -> None:
+    def __init__(self, max_inactive: int = 200) -> None:
+        self._max_inactive = max_inactive
+        self._inactive: list[str] = []  # token IDs, first deactivated first
         now = datetime.now(timezone.utc)
         self._tokens = {
             token.id: token
@@ -129,6 +184,10 @@ class TrapRegistry:
                 for trap_type, value, label, placement in SEEDS
             )
         }
+        # Active tokens only. The key is the normalized path or the secret itself.
+        self._keys = {
+            token.id: _match_key(token.type, token.value) for token in self._tokens.values()
+        }
 
     def list(self) -> list[HoneyToken]:
         return [*self._tokens.values()]
@@ -137,8 +196,8 @@ class TrapRegistry:
         value = spec.value or _generate_value(spec.type)
         key = _match_key(spec.type, value)
         if any(
-            token.active and token.type == spec.type and _match_key(token.type, token.value) == key
-            for token in self._tokens.values()
+            other == key and self._tokens[token_id].type == spec.type
+            for token_id, other in self._keys.items()
         ):
             raise DuplicateTrap(value)
         token = HoneyToken(
@@ -151,13 +210,33 @@ class TrapRegistry:
             active=True,
         )
         self._tokens[token.id] = token
+        self._keys[token.id] = key
         return token
 
-    def deactivate(self, token_id: str) -> HoneyToken:
-        """Keep the token, so past events still resolve. Raises KeyError if unknown."""
+    def deactivate(self, token_id: str, referenced: Collection[str] = ()) -> HoneyToken:
+        """Keep the token, so past events still resolve. Raises KeyError if unknown.
+
+        Beyond the limit, the oldest inactive tokens that are not in `referenced` are dropped.
+        """
         token = self._tokens[token_id].model_copy(update={"active": False})
         self._tokens[token_id] = token
+        if self._keys.pop(token_id, None) is not None:
+            self._inactive.append(token_id)
+        excess = len(self._inactive) - self._max_inactive
+        for old_id in [old_id for old_id in self._inactive if old_id not in referenced]:
+            if excess <= 0:
+                break
+            self._inactive.remove(old_id)
+            del self._tokens[old_id]
+            excess -= 1
         return token
+
+    def secrets(self) -> list[str]:
+        """Active API keys and canary values."""
+        return [
+            key for token_id, key in self._keys.items()
+            if self._tokens[token_id].type not in PATH_TYPES
+        ]
 
     def match(self, probe: Probe) -> HoneyToken | None:
         path = normalize_path(probe.path)
@@ -165,21 +244,23 @@ class TrapRegistry:
         query_paths = {normalize_path(value) for _, value in parse_qsl(params)}
         body = probe.body[:BODY_SCAN_BYTES].decode("utf-8", errors="replace")
         # Newlines keep a value from matching across two fields.
-        head = "\n".join((probe.path, probe.query, *probe.header_values))
+        head = "\n".join((probe.path, _query_values(probe.query), *probe.header_values))
+        json_values = _json_values(body)
+        if json_values is not None:
+            body = json_values
         haystacks = (head, body, unquote_plus(head), unquote_plus(body[:URL_DECODE_CHARS]))
 
-        def hit(token: HoneyToken) -> bool:
-            if token.type in PATH_TYPES:
-                trap_path = normalize_path(token.value)
-                if token.type is TrapType.DECOY_ENDPOINT:
-                    return path == trap_path or path.startswith(trap_path + "/")
-                return path == trap_path or trap_path in query_paths
-            return any(token.value in haystack for haystack in haystacks)
+        def hit(trap_type: TrapType, key: str) -> bool:
+            if trap_type is TrapType.DECOY_ENDPOINT:
+                return path == key or path.startswith(key + "/")
+            if trap_type is TrapType.BREADCRUMB_FILE:
+                return path == key or key in query_paths
+            return any(key in haystack for haystack in haystacks)
 
-        active = [token for token in self._tokens.values() if token.active]
+        active = [(self._tokens[token_id], key) for token_id, key in self._keys.items()]
         for trap_type in MATCH_ORDER:
-            for token in active:
-                if token.type is trap_type and hit(token):
+            for token, key in active:
+                if token.type is trap_type and hit(trap_type, key):
                     return token
         return None
 
@@ -202,7 +283,8 @@ async def mint_trap(spec: MintTrap, request: Request) -> HoneyToken:
 
 @router.delete("/{token_id}")
 async def deactivate_trap(token_id: str, request: Request) -> HoneyToken:
+    referenced = {event.token_id for event in request.app.state.recent_events}
     try:
-        return request.app.state.traps.deactivate(token_id)
+        return request.app.state.traps.deactivate(token_id, referenced)
     except KeyError:
         raise HTTPException(404, "Trap not found") from None

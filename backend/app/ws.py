@@ -2,7 +2,7 @@
 
 import asyncio
 
-from fastapi import APIRouter, Request, WebSocket
+from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 
 from aegis_schemas import TrapHitEvent
 
@@ -42,11 +42,20 @@ async def _stream(socket: WebSocket, channel: str) -> None:
                 _, payload = await queue.get()
                 await socket.send_text(payload)
 
-        sender = asyncio.create_task(send())
-        try:
+        async def wait_for_disconnect() -> None:
             # Reading is how an idle socket learns that the client has gone.
             while (await socket.receive())["type"] != "websocket.disconnect":
                 pass
+
+        tasks = [asyncio.create_task(send()), asyncio.create_task(wait_for_disconnect())]
+        try:
+            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         finally:
-            sender.cancel()
-            await asyncio.gather(sender, return_exceptions=True)
+            for task in tasks:
+                task.cancel()
+            await asyncio.wait(tasks)
+        for task in tasks:
+            error = None if task.cancelled() else task.exception()
+            # A failed send or read only means that the client has gone.
+            if error and not isinstance(error, (OSError, WebSocketDisconnect)):
+                raise error
