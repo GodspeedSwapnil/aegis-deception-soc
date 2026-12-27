@@ -118,7 +118,8 @@ def _mask_fields(
         if _is_sensitive(name[1]) and (value := value_pattern.match(text, end)):
             raw, quote = value[0], ""
             if quoted:
-                quote = re.match(r'\\*"|', raw)[0] or '"'
+                opening = re.match(r'\\*"', raw)
+                quote = opening[0] if opening else '"'
                 raw = raw.removeprefix(quote).removesuffix(quote)
             parts.append(quote + _mask(raw, honey_values) + quote)
             end = value.end()
