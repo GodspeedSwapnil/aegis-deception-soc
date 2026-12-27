@@ -6,7 +6,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import containment, proxy, tarpit, traps, ws
+from . import containment, forensics, ml, proxy, tarpit, traps, ws
 from .bus import EventBus, connect
 from .config import Settings, settings
 from .decoys import TrapHandler
@@ -22,6 +22,7 @@ def create_app(
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        ml.profiler()  # train before serving, because training would stall the proxy
         app.state.settings = settings
         app.state.traps = traps.TrapRegistry(settings.max_inactive_traps)
         app.state.recent_events = deque(maxlen=RECENT_EVENTS)
@@ -57,10 +58,12 @@ def create_app(
         allow_headers=[
             "Content-Type", "Authorization", "X-API-Key", "X-Requested-With", "X-Session-Id",
         ],
+        expose_headers=["Content-Disposition"],  # lets the UI read a report's file name
     )
     app.include_router(traps.router)
     app.include_router(containment.router)
     app.include_router(tarpit.router)
+    app.include_router(forensics.router)
     app.include_router(ws.router)
     app.include_router(proxy.router)
 

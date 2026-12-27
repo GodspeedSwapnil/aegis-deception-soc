@@ -4,6 +4,7 @@ import json
 import posixpath
 import re
 import secrets
+from collections import deque
 from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -20,6 +21,8 @@ BODY_SCAN_BYTES = 1024 * 1024
 URL_DECODE_CHARS = 32 * 1024  # URL-decoding costs far more than a plain search
 JSON_PARSE_CHARS = 32 * 1024  # larger JSON is searched as plain text
 MAX_QUERY_PARAMS = 1000  # for path traps only; every parameter is searched for secrets
+
+MAX_RETIRED_KEYS = 1000
 
 MIN_SECRET_LENGTH = 12
 MIN_RANDOM_CHARS = 8
@@ -168,6 +171,8 @@ class TrapRegistry:
     def __init__(self, max_inactive: int = 200) -> None:
         self._max_inactive = max_inactive
         self._inactive: list[str] = []  # token IDs, first deactivated first
+        # Values of dropped API keys: old transcripts can still hold them, and reports mask them.
+        self._retired_keys: deque[str] = deque(maxlen=MAX_RETIRED_KEYS)
         now = datetime.now(timezone.utc)
         self._tokens = {
             token.id: token
@@ -227,9 +232,15 @@ class TrapRegistry:
             if excess <= 0:
                 break
             self._inactive.remove(old_id)
-            del self._tokens[old_id]
+            dropped = self._tokens.pop(old_id)
+            if dropped.type is TrapType.API_KEY:
+                self._retired_keys.append(dropped.value)
             excess -= 1
         return token
+
+    def retired_keys(self) -> list[str]:
+        """API keys that are no longer in list(), up to MAX_RETIRED_KEYS."""
+        return [*self._retired_keys]
 
     def secrets(self) -> list[str]:
         """Active API keys and canary values."""

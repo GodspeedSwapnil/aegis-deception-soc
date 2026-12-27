@@ -47,3 +47,14 @@
 - Ray: `/robots.txt` lists both decoy paths. `/api/accounts?status=dormant` without login reveals the canary ID; the alert fires when a request sends that ID. Account reads by ID are open on purpose.
 - Gotchas: balances survive restarts. To reset, stop the app and delete `target-app/data/novapay.db`. `NOVAPAY_DB_PATH` overrides the path.
 - Next: review and commit, then write Ray's 4 scripts against these endpoints; test the image with Docker.
+
+## Step 4: incident forensics + ML attacker profiler
+- Branch: `feat/forensics`. Status: partial (Docker image, Python 3.12 and real Redis untested).
+- Files: new `backend/app/` `forensics`, `ml`, `report`; `traps` (remembers up to 1000 dropped API keys for masking); `main` (router, startup training, `Content-Disposition` exposed to CORS); `requirements.txt` (pins `scikit-learn`, `numpy`, `scipy`); `backend/tests/test_forensics.py`.
+- API: `/api/forensics/incidents`, `/{fingerprint_id}`, `/{fingerprint_id}/report?format=markdown|html`. Types are in `/openapi.json`, not in `shared/schemas`.
+- Passed: 445 backend + 6 schema + 68 target-app tests, 0 OpenAPI warnings. Live run: 4 attack styles classified correctly, no key or script tag in the reports.
+- Timing: training about 125 ms, once per process. Importing scikit-learn adds 3-4 s to startup (14 s on the first run after install).
+- Proxy median: 7 ms idle, 14 ms while worst-case reports run nonstop (max 38 ms). Detection stays under 0.3 ms. The UI should not poll the incident list in a tight loop.
+- Gotchas: the model learns from synthetic data, so confidence is not real accuracy. IP and User-Agent are null for a manual tarpit with no hit. Only the current policy is known, not its history.
+- Ray: `redteam/mitre_mapping.json` has empty technique lists, so `forensics.py` has its own table.
+- Next: review and commit, build the image with Docker, then check the archetypes against Ray's real scripts.
