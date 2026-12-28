@@ -76,3 +76,13 @@
 - Passed: 445 backend tests on 3.14 and on 3.12 (in the backend image). All `backend/app` modules import on 3.12.
 - Gotcha: `ContainmentEngine` and `Tarpit` also define `list`. They work now, but a later `list[...]` annotation in either class would break 3.12.
 - Next: review and commit, then rerun `docker compose up --build` for the full stack.
+
+## Step 6: red-team suite merged + full-stack Docker/Redis run
+- Branch: `feat/redteam` merged into `main` (`ed882a9`). Status: verified.
+- Files: `redteam/` `demo_runner.py`, `scripts/` (`customer_baseline`, `admin_decoy_demo`, `remaining_demos`), `tests/`, `mitre_mapping.json` (now filled), `requirements.txt` (`httpx`, `rich`), `README.md`.
+- Run: `python -m redteam.demo_runner --scenario <name>` with `customer`, `recon`, `env`, `apikey`, `canary`, `full`, or `all`. Loopback only. If `customer` fails in `all`, the rest are skipped.
+- Passed: 24 red-team + 445 backend + 68 target-app + 6 schema tests, all offline.
+- Live run (reported by Swapnil): Docker Compose + Redis (`bus_mode: redis`), 6/6 scenarios PASS, 0 false positives on `customer`, detection about 0.20 ms, automatic `TARPIT` and all ML archetypes verified. Closes the Docker and Redis blockers in earlier steps.
+- Gotcha: `pytest backend target-app` in one command fails at collection (`No module named 'app.db'`), because both folders have a package named `app`. Run pytest once inside each folder.
+- Gotcha: `customer` needs the seeded demo password (prompt or `AEGIS_DEMO_PASSWORD`) and an idle stack.
+- Next: timed stage rehearsal with Bhumi. Optional: root README and UI polish.
