@@ -1,5 +1,7 @@
 """Honey-token registry: seeds, request matching, and the REST API."""
 
+from __future__ import annotations
+
 import json
 import posixpath
 import re

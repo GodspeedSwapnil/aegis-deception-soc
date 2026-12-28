@@ -68,3 +68,11 @@
 - URLs are baked in at build time: `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_WS_BASE_URL`, else `NEXT_PUBLIC_BACKEND_WS_URL`, else `127.0.0.1:8000`. The first two are not yet in `.env.example`.
 - Gotcha: tarpit turns do not reload forensics; the panel says so and offers Refresh. Clean traffic sends no event, so the NovaPay edge never animates.
 - Next: review and commit, then run Ray's scripts against the dashboard and check it on the projector.
+
+## Fix: backend import on Python 3.12
+- Branch: `main` (uncommitted). Status: verified.
+- Files: `backend/app/traps.py` (adds `from __future__ import annotations`).
+- Cause: `TrapRegistry.list` shadowed the built-in `list` in later annotations. Python 3.14 evaluates annotations lazily, so local tests missed it.
+- Passed: 445 backend tests on 3.14 and on 3.12 (in the backend image). All `backend/app` modules import on 3.12.
+- Gotcha: `ContainmentEngine` and `Tarpit` also define `list`. They work now, but a later `list[...]` annotation in either class would break 3.12.
+- Next: review and commit, then rerun `docker compose up --build` for the full stack.
