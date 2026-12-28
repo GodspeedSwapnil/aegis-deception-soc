@@ -1,6 +1,6 @@
 {
-  "api_recon_scanner": { "techniques": [] },
-  "leaked_key_abuse": { "techniques": [] },
-  "canary_exfiltration": { "techniques": [] },
-  "path_traversal_bruteforce": { "techniques": [] }
+  "api_recon_scanner": { "techniques": ["T1595.003", "T1190"] },
+  "leaked_key_abuse": { "techniques": ["T1078", "T1552"] },
+  "canary_exfiltration": { "techniques": ["T1213"] },
+  "path_traversal_bruteforce": { "techniques": ["T1083", "T1552.001"] }
 }
