@@ -1,0 +1,614 @@
+/* Order matters: xyflow must come after base, or Tailwind's reset breaks the flow controls. */
+@layer theme, base, xyflow, components, utilities;
+@import "tailwindcss";
+@import "@xyflow/react/style.css";
+
+/* The whole palette and type. Restyle the dashboard from here. */
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Noto Sans", sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, ui-monospace, "SF Mono", "DejaVu Sans Mono", monospace;
+
+  --color-abyss: #07131f; /* page */
+  --color-hull: #0e2031; /* panel */
+  --color-raised: #183047; /* control, node */
+  --color-line: #2c4a66;
+  --color-ink: #f2f7fb;
+  --color-mist: #adc2d6; /* secondary text */
+
+  --color-signal: #5bc8f7; /* live activity and selection */
+  --color-ok: #52d6a2;
+  --color-tarpit: #ffb731; /* reserved for TARPIT */
+  --color-block: #ff7a73; /* reserved for HARD_BLOCK and errors */
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scrollbar-color: var(--color-line) transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .react-flow {
+    --xy-background-color: transparent;
+    --xy-background-pattern-color: var(--color-line);
+    --xy-controls-button-background-color: var(--color-raised);
+    --xy-controls-button-background-color-hover: var(--color-line);
+    --xy-controls-button-color: var(--color-ink);
+    --xy-controls-button-color-hover: var(--color-ink);
+    --xy-controls-button-border-color: var(--color-line);
+  }
+  .arrival {
+    animation: arrival 1.6s ease-out;
+  }
+}
+
+@keyframes arrival {
+  from {
+    background-color: color-mix(in srgb, var(--color-signal) 35%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @layer utilities {
+    .arrival,
+    .react-flow__edge.animated path {
+      animation: none;
+    }
+  }
+}
+
+/* CONSOLE */
+@font-face{font-family:Inter;src:url(/type/Inter400.woff) format('woff');font-weight:400 550;font-display:swap}
+@font-face{font-family:Inter;src:url(/type/Inter700.woff) format('woff');font-weight:600 900;font-display:swap}
+@font-face{font-family:Space;src:url(/type/SpaceGrotesk700.woff) format('woff');font-weight:500 900;font-display:swap}
+@font-face{font-family:DM;src:url(/type/DMMono400.woff) format('woff');font-display:swap}
+*{box-sizing:border-box}
+body,html{margin:0;background:#0a0a10;color-scheme:dark}
+body{font-family:Inter,system-ui,sans-serif;font-size:14px}
+.aegis{
+  --bg:#090a10;--panel:#111219;--soft:#191b24;--line:#262732;--hi:#393a49;--fg:#f1f2fa;--sub:#a4a6b8;--dim:#888b9f;--mint:#57dfbc;--sky:#74bfff;--amber:#ffbc65;--red:#ff797f;--font:Inter,system-ui,sans-serif;--mono:DM,monospace;
+  --tint:color-mix(in srgb,var(--deep) 13%,transparent);--space:clamp(13px,1.22vw,22px);--pad:clamp(20px,2.15vw,42px);--rail:clamp(202px,15.4vw,262px);
+  font:14px/1.5 var(--font);color:var(--fg);background:radial-gradient(ellipse at 38% -34%,color-mix(in srgb,var(--deep) 9%,transparent),transparent 62%),var(--bg);
+  height:100vh;height:100dvh;display:flex;overflow:hidden;isolation:isolate;text-align:left;font-synthesis:none;
+}
+.aegis *{scrollbar-width:thin;scrollbar-color:var(--hi) transparent;box-sizing:border-box}
+.aegis :is(h1,h2,h3,p,pre,dl,dd,ol,ul){margin:0}
+.aegis :is(button,input,select):not(:where(.arrange *)){font:inherit;color:inherit;background:none;border:none;margin:0;padding:0}
+.aegis button:not(:disabled),.aegis select,.aegis [role=button]{cursor:pointer}
+.aegis button{transition:color .18s,background .18s,border-color .18s,transform .18s}
+.aegis button:active:not(:disabled){transform:translateY(1px)}
+.aegis button:disabled{opacity:.45;cursor:default}
+.aegis :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.aegis svg{flex-shrink:0;display:block}
+.aegis time,.aegis code,.aegis pre,.aegis kbd{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.aegis small{font-size:12px;color:var(--dim);font-weight:400}
+.aegis h1,.aegis h2,.aegis h3{color:var(--fg);line-height:1.2;letter-spacing:-.035em;font-family:Space,var(--font);font-weight:700}
+.aegis h1{font-size:clamp(24px,2vw,36px)}
+.aegis h2{font-size:17px;display:flex;gap:10px;align-items:center;letter-spacing:-.025em}
+.aegis h2 svg{color:var(--accent)}
+.aegis h3{font-size:16px;margin:20px 0 10px}
+.aegis p{color:var(--sub);font-size:13px;line-height:1.6;margin:8px 0 15px}
+.aegis b,.aegis strong{font-weight:650}
+.aegis .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.aegis .violet{--color:var(--accent);color:var(--color)}
+.aegis .mint{--color:var(--mint);color:var(--color)}
+.aegis .red{--color:var(--red);color:var(--color)}
+.aegis .sky{--color:var(--sky);color:var(--color)}
+.aegis .amber{--color:var(--amber);color:var(--color)}
+.aegis .muted{--color:var(--dim);color:var(--color)}
+.align,.between,.rowtext,.chips,.tools,.top,.brand,.button,.navExtra,.analyst,.link,.iconbtn,.modeBox,.clock,.searchButton,.connection,.pill,.iconbox,.envName,.sourcecell,.risk,.avatar,.counter,.tabs,.legend,.aegis header{display:flex;gap:9px;align-items:center}
+.between,.aegis header,.top{justify-content:space-between}
+.aegis .button,.aegis .searchButton,.aegis .iconbtn,.aegis .envName{font-size:13px;line-height:1;white-space:nowrap;font-weight:500;justify-content:center;padding:0 14px;height:36px;border-radius:9px;background:#191a23;border:1px solid #30313d;color:#d7d8e7}
+.aegis .button:hover:not(:disabled),.aegis .iconbtn:hover:not(:disabled),.aegis .searchButton:hover,.aegis .envName:hover,.aegis .chosen{border-color:var(--hi);color:white;background:#242632}
+.aegis .iconbtn{width:32px;height:32px;color:var(--sub);background:transparent;border:1px solid transparent;padding:0}
+.aegis .button.mini,.aegis .envName{height:30px;font-size:12px;padding:0 10px;border-radius:7px;gap:7px}
+.aegis .envName{background:transparent;color:var(--sub)}
+.aegis .button.primary{background:var(--accent);color:#0e0e17;font-weight:650;border-color:transparent}
+.aegis .button.primary:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 85%,white);color:#111}
+.aegis .link{color:var(--accent);font-size:13px;font-weight:500;gap:6px}
+.aegis .link:hover{color:white}
+.aegis .link.red{color:var(--red)}
+.aegis .pill,.aegis .connection{width:max-content;gap:7px;font-size:11.5px;line-height:1.2;font-weight:500;border-radius:100px;color:var(--color);background:color-mix(in srgb,currentColor 9%,transparent);border:1px solid color-mix(in srgb,currentColor 17%,transparent);padding:4px 9px}
+.aegis .pill b,.aegis .connection b,.legend b{width:6px;height:6px;background:currentColor;border-radius:50%}
+.aegis .connection b{box-shadow:0 0 9px currentColor;animation:breathe 2.4s ease-in-out infinite}
+.aegis .connection{padding:5px 10px;font-size:12px}
+.aegis aside{width:var(--rail);flex-shrink:0;display:flex;flex-direction:column;border-right:1px solid var(--line);padding:0 15px;background:linear-gradient(166deg,var(--tint) -47%,transparent 32%),#0e0f16;overflow:auto;z-index:6}
+.brand{height:94px;flex-shrink:0;padding:0 9px;font:700 29px Space;letter-spacing:-1.4px;gap:8px}
+.logo{filter:drop-shadow(0 0 10px color-mix(in srgb,var(--deep) 42%,transparent))}
+.brand span{font:500 11px var(--mono);letter-spacing:1px;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 32%,transparent);padding:2px 5px;border-radius:5px;margin-top:5px}
+.aegis nav small{display:block;font-size:10.5px;letter-spacing:.13em;color:#828497;text-transform:uppercase;font-weight:650;margin:29px 0 11px 15px}
+.aegis nav>div:first-child small{margin-top:13px}
+.aegis nav button,.aegis .navExtra,.aegis .analyst{width:100%;display:flex;align-items:center;gap:13px;text-align:left;font-size:14px;min-height:44px;padding:0 14px;color:var(--sub);border-radius:9px;margin:4px 0;position:relative}
+.aegis nav button:hover,.aegis .navExtra:hover,.aegis .analyst:hover{background:var(--soft);color:white}
+.aegis nav button[aria-current]{color:var(--accent);background:linear-gradient(100deg,color-mix(in srgb,var(--deep) 21%,transparent),var(--tint));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 15%,transparent)}
+.aegis nav button[aria-current]:before{content:"";position:absolute;left:0;width:3px;height:19px;border-radius:4px;background:currentColor;box-shadow:0 0 12px currentColor}
+.aegis nav em,.counter{margin-left:auto;justify-content:center;min-width:21px;border-radius:6px;background:#222430;color:var(--sub);font:12px/20px var(--mono);text-align:center}
+.aegis nav em{color:var(--accent);background:var(--tint)}
+.asideBottom{margin-top:auto;padding:30px 0 17px}
+.aegis .modeBox{width:100%;padding:13px 12px;font-size:12px;gap:10px;border:1px solid var(--line);border-radius:11px;background:radial-gradient(ellipse at top left,var(--tint),transparent 90%),#14141e;text-align:left;margin-bottom:11px}
+.modeBox svg{color:var(--accent)}
+.modeBox svg:last-child{margin-left:auto;color:var(--dim)}
+.modeBox small{display:block;margin-top:3px}
+.aegis .modeBox:hover{border-color:var(--accent)}
+.aegis .navExtra kbd{margin-left:auto;font-size:13px}
+.aegis .analyst{margin-top:14px;padding:18px 6px 2px;border-top:1px solid var(--line);border-radius:0}
+.avatar{flex-shrink:0;border-radius:50%;width:35px;height:35px;justify-content:center;font:700 14px Space;color:#151127;background:linear-gradient(140deg,#fff -20%,var(--accent) 50%,var(--deep))}
+.workspace{flex:1;min-width:0;padding:0 var(--pad) 28px;overflow-y:auto;overscroll-behavior:contain}
+.top{height:clamp(80px,10vh,105px);gap:16px}
+.top .left{gap:15px}
+.tools{gap:11px}
+.clock{font-size:13px;color:var(--sub);padding-right:17px;border-right:1px solid var(--line);margin-right:5px;white-space:nowrap}
+.clock small{font:10px var(--mono);letter-spacing:.07em}
+.aegis .searchButton{padding:0 9px;gap:13px;background:var(--panel);color:var(--sub);border-color:var(--line)}
+.aegis kbd{border:1px solid var(--hi);font-size:11px;color:var(--dim);padding:3px 5px;line-height:1;border-radius:5px}
+.aegis .tools .iconbtn{border-color:var(--line);background:var(--panel);width:36px;height:36px}
+.aegis .present{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 26%,transparent);background:var(--tint)}
+.hamburger,.shade{display:none}
+.aegis .card{background:var(--panel);border-radius:16px;border:1px solid var(--line);overflow:hidden;min-width:0}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space);margin-bottom:var(--space)}
+.aegis .metric{position:relative;isolation:isolate;text-align:left;padding:clamp(13px,1.22vw,22px) clamp(15px,1.35vw,26px);background:radial-gradient(ellipse at 100% 100%,color-mix(in srgb,var(--color) 7%,transparent),transparent 68%),var(--panel);color:var(--color)}
+.aegis .metric:hover{border-color:color-mix(in srgb,var(--color) 48%,var(--line))}
+.metric strong{display:block;color:var(--fg);font:700 clamp(27px,2.35vw,45px)/1 Space;letter-spacing:-.04em;margin:12px 0 5px}
+.metric em{font:500 16px var(--font);letter-spacing:0;color:var(--sub);margin-left:5px}
+.metric .rowtext{font-size:13px;white-space:nowrap}
+.metric .rowtext>span:last-child{color:#cdceda}
+.metric .hint{display:block;color:var(--dim);font-size:12px}
+.iconbox{justify-content:center;width:34px;height:34px;border-radius:10px;flex-shrink:0;background:color-mix(in srgb,currentColor 10%,transparent);border:1px solid color-mix(in srgb,currentColor 14%,transparent)}
+.metric .iconbox{width:28px;height:28px;border-radius:8px}
+.spark,.rings,.honey{position:absolute;right:6%;bottom:17%;z-index:-1}
+.spark{width:39%;height:31%;overflow:visible}
+.rings{display:grid;place-items:center;bottom:22%;height:48px;width:48px;background:conic-gradient(currentColor var(--ratio),#2a313b 0);border-radius:50%}
+.rings:after{content:"";position:absolute;inset:5px;border-radius:50%;background:#151c22}
+.rings svg{position:relative;z-index:1}
+.honey{display:grid;grid-template-columns:repeat(3,20px);grid-auto-rows:17px;transform:rotate(-12deg);right:9%;bottom:27%}
+.honey svg{stroke-width:1.15;opacity:.35}
+.honey svg:nth-child(1){grid-column-start:2}
+.honey svg:nth-child(1),.honey svg:nth-child(2),.honey svg:nth-child(6),.honey svg:nth-child(7){transform:translateX(-10px)}
+.honey svg:nth-child(6){grid-column-start:2}
+.honey svg:nth-child(1),.honey svg:nth-child(4),.honey svg:nth-child(5),.honey svg:nth-child(6){fill:color-mix(in srgb,currentColor 25%,transparent);opacity:.95}
+.overview{display:grid;grid-template-columns:minmax(0,2.25fr) minmax(307px,1fr);height:clamp(375px,29.5vw,600px);gap:var(--space);margin-bottom:var(--space)}
+.aegis header{min-height:56px;padding:0 20px;gap:10px;flex-shrink:0}
+.mapcard,.stream{display:flex;flex-direction:column;min-height:0}
+.aegis .mapcard{background:linear-gradient(140deg,color-mix(in srgb,var(--deep) 5%,transparent),transparent 65%),var(--panel)}
+.mapcard header{border-bottom:1px solid var(--line);padding-right:12px}
+.art{position:relative;flex:1;min-height:0;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 38% 53%,color-mix(in srgb,var(--deep) 10%,transparent),transparent 66%),#0e0f18}
+[data-grid=on] .art:before{position:absolute;inset:0;content:"";background:radial-gradient(#8986bd49 .8px,transparent 1px) 0 0/19px 19px;mask-image:linear-gradient(115deg,#000a,#000,#0009);z-index:-1}
+.diagram{width:100%;height:100%;position:absolute;inset:0;touch-action:pan-y;user-select:none}
+.diagram[style*="grab"]{touch-action:none}
+.diagram text{font-family:var(--font);font-size:15px;font-weight:600;fill:#ecebf8;text-anchor:middle;letter-spacing:-.25px}
+.diagram .map-sub,.diagram .subip{font:400 13px var(--font);fill:var(--sub)}
+.diagram .ip,.diagram .subip{text-anchor:start}
+.diagram .ip{font:400 13.2px var(--mono);letter-spacing:-.4px}
+.diagram .subip{font-size:12.5px}
+.diagram .lit,.diagram .pulsing{filter:drop-shadow(0 0 4px currentColor)}
+.diagram .point:focus-visible{outline:none}
+.point .node,.point rect{transition:filter .25s,transform .25s}
+.point:is(:focus-visible,:hover) .node{filter:drop-shadow(0 0 9px color-mix(in srgb,currentColor 45%,transparent));transform:translateY(-3px)}
+.point:is(:focus-visible,:hover) rect{stroke-opacity:1;stroke-width:2.5}
+.float{animation:float 5s ease-in-out infinite}
+.float.delay{animation-delay:-1.5s}
+.orbit{animation:orbit 16s linear infinite}
+.trace{animation:trace 2s linear infinite}
+@keyframes trace{from{stroke-dashoffset:8}to{stroke-dashoffset:-92}}
+@keyframes float{0%,100%{transform:translateY(1px)}50%{transform:translateY(-5px)}}
+@keyframes orbit{to{stroke-dashoffset:-432}}
+@keyframes breathe{50%{opacity:.5}}
+.zoom{position:absolute;top:11px;right:12px;display:flex;flex-direction:column;border-radius:8px;background:#171824eb;border:1px solid var(--line);overflow:hidden}
+.aegis .zoom .iconbtn{height:28px;width:29px;border-radius:0}
+.zoom svg{width:15px;height:15px}
+.zoom .iconbtn+.iconbtn{border-top-color:var(--line)}
+.legend{border-top:1px solid var(--line);padding:0 20px;min-height:39px;gap:18px;flex-shrink:0}
+.legend span{display:flex;gap:7px;align-items:center;color:var(--sub)!important;font-size:11px}
+.legend b{color:var(--color)}
+.legend small{margin-left:auto;font-size:11px}
+.stream header{border-bottom:1px solid var(--line);padding-right:12px}
+.stream header .align{gap:0}
+.choose{position:relative}
+.aegis .choose select{position:absolute;inset:0;opacity:0;padding:0;width:100%}
+.streamItems{min-height:0;overflow-y:auto;flex:1;padding:0 17px}
+.aegis .event{display:flex;align-items:center;text-align:left;width:100%;gap:12px;padding:13px 3px;min-height:65px}
+.event+.event{border-top:1px solid var(--line)}
+.aegis .event:hover,.aegis .event.selected{background:var(--tint)}
+.itemText,.rightText{display:flex;flex-direction:column;gap:4px;min-width:0;line-height:1.3}
+.itemText strong{font-size:13px;color:var(--fg);font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.itemText small,.rightText time,.aegis td time{font-size:12px;font-family:var(--mono);color:var(--dim)}
+.analyst .itemText small{font-family:var(--font)}
+.rightText{margin-left:auto;align-items:flex-end}
+.rightText b{font:12px var(--mono);border:1px solid color-mix(in srgb,currentColor 17%,transparent);background:color-mix(in srgb,currentColor 8%,transparent);padding:1px 6px;border-radius:5px}
+.rightText time{font-size:11px}
+.aegis table{width:100%;border-spacing:0;border-collapse:collapse;text-align:left;white-space:nowrap}
+.tableWrap{overflow:auto}
+.queue :is(th,td){padding:0 19px}
+.queue th{height:35px;font-size:11.5px;font-weight:500;color:var(--sub);background:#171820;border-block:1px solid var(--line)}
+.queue td{height:49px;font-size:13px}
+.queue tr+tr td{border-top:1px solid var(--line)}
+.queue tbody tr{cursor:pointer;transition:background .15s}
+.queue tbody tr:hover{background:var(--tint)}
+.queue .sourcecell{font:13px var(--mono);color:var(--fg);text-align:left}
+.sourcecell svg{color:var(--dim)}
+.sourcecell small{display:block;font-size:11px}
+.full .sourcecell{padding:10px 0}
+.queue td:last-child{width:33px;color:var(--dim)}
+.risk{font:13px var(--mono);gap:12px}
+.risk span,.barLine>div,.meter>div:last-child{background:#272935;border-radius:20px;width:62px;height:5px;overflow:hidden}
+.risk i,.barLine i,.meter i{display:block;background:currentColor;height:100%;border-radius:20px}
+.queue .rowtext>span{display:flex}
+/* Investigation, management and workspace controls */
+.aegis select,.aegis input:not([type=range],[type=checkbox]){background:var(--soft);border:1px solid var(--hi);border-radius:8px;font-size:13px;color:var(--fg);min-width:0;max-width:100%;padding:8px 10px}
+.aegis select{padding:7px 10px}
+.aegis option{background:var(--soft)}
+.aegis input[type=range]{width:100%;accent-color:var(--accent)}
+.aegis input[type=checkbox]{appearance:none;cursor:pointer;height:23px;width:40px;border-radius:33px;background:#373745;position:relative}
+.aegis input[type=checkbox]:checked{background:var(--deep)}
+.aegis input[type=checkbox]:after{content:"";position:absolute;width:17px;height:17px;top:3px;left:3px;border-radius:50%;background:white;transition:transform .2s}
+.aegis input[type=checkbox]:checked:after{transform:translateX(17px)}
+.aegis .searchBox{display:flex;align-items:center;gap:8px;background:#0e0f16;border:1px solid var(--line);border-radius:10px;padding:0 12px;margin:2px 0 12px;color:var(--sub)}
+.aegis .searchBox input:not([type=range],[type=checkbox]){background:none;border:0;outline:none;flex:1;padding:12px 3px}
+.aegis .searchBox:focus-within{border-color:var(--accent)}
+.aegis .full .searchBox{margin:5px 20px 20px}
+.aegis .more{margin:16px auto}
+.aegis .empty{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:13px;padding:35px 22px;text-align:center;color:var(--sub);font-size:13px;min-height:120px;height:100%}
+.empty svg{color:var(--accent)}
+.aegis .error,.aegis .warning,.aegis .noticeBar{font-size:13px;overflow-wrap:anywhere;padding:11px 16px;background:var(--tint);color:var(--accent);text-align:left;white-space:normal}
+.aegis .error,.aegis .warning{background:#fdb54c12;color:var(--amber);border-radius:9px;margin:0 0 14px}
+.aegis .error{background:#fe666613;color:var(--red)}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--soft);border:1px solid var(--accent);padding:11px 20px;border-radius:12px;z-index:30;box-shadow:0 8px 44px #0008}
+.aegis dialog{background:var(--panel);color:var(--fg);padding:0;border:1px solid var(--hi);box-shadow:0 12px 80px #0008;max-width:100%;position:fixed}
+.aegis dialog::backdrop{background:#04040bac;backdrop-filter:blur(5px)}
+.aegis .drawer{inset:0 0 0 auto;width:min(560px,100vw);height:100dvh;max-height:none;margin:0;border-width:0 0 0 1px}
+.aegis .modal{width:min(520px,94vw);inset:0;margin:auto;border-radius:19px;max-height:85dvh}
+.drawer[open]{animation:slide .28s cubic-bezier(.16,.8,.28,1)}
+.modal[open]{animation:appear .2s ease-out}
+@keyframes slide{from{transform:translateX(100%)}}
+@keyframes appear{from{opacity:0;transform:translateY(6px)}}
+.dialog-body{display:flex;min-height:100%;flex-direction:column}
+.drawer .dialog-body{height:100%;overflow:auto}
+.dialogHead{min-height:61px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:10px 21px;flex-shrink:0}
+.dialogHead h2{font-size:19px}
+.inside,.identity,.tabBody,.settings,.form{padding:20px 23px}
+.identity{display:grid;gap:11px;flex-shrink:0;background:linear-gradient(120deg,var(--tint),transparent)}
+.identity h2{font-size:23px;overflow-wrap:anywhere}
+.identity code{color:var(--sub);font-size:12px}
+.identity .align{margin-top:6px;flex-wrap:wrap}
+.aegis .tabs{border-bottom:1px solid var(--line);gap:19px;padding:0 22px;overflow:auto;flex-shrink:0}
+.aegis .tabs button{color:var(--sub);font-size:13px;padding:12px 1px;border-bottom:2px solid transparent;white-space:nowrap}
+.aegis .tabs button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.aegis .tabs button:hover{color:var(--fg)}
+.tabBody,.settings{flex:1;min-height:140px;overflow:auto}
+.tabBody{animation:appear .2s ease-out}
+.tabBody>h3:first-child,.inside>h3:first-child,.settings>h3:first-child{margin-top:0}
+.profileCard,.replay{padding:19px;border-radius:14px;background:linear-gradient(135deg,var(--tint),transparent),var(--soft);border:1px solid var(--line);margin-bottom:12px}
+.profileCard h2,.replay h2{font-size:22px;margin:9px 0 16px}
+.profileCard small,.settings small,.conversation small{font-size:12px;color:var(--sub);display:block}
+.meter{font-size:13px;margin-bottom:13px}
+.meter>div:last-child{margin-top:6px;width:100%;color:var(--accent);height:6px;background:var(--hi)}
+.meter+.meter>div:last-child{color:var(--sky)}
+.aegis .signal{display:flex;gap:10px;align-items:flex-start;margin:8px 0}
+.signal svg{margin-top:3px;color:var(--accent)}
+.details>div,.statusRow{display:flex;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding:10px 0;font-size:13px}
+.details dt{flex-shrink:0;color:var(--sub)}
+.details dd{text-align:right;overflow-wrap:anywhere}
+.contain{padding:13px 21px 20px;background:#15161e;border-top:1px solid var(--hi);flex-shrink:0}
+.aegis .contain select{font-size:12px;padding:6px 9px}
+.actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:10px}
+.aegis .actions .button{background:transparent;color:var(--color);border-color:color-mix(in srgb,currentColor 26%,transparent);height:39px;padding:0 6px}
+.aegis .actions .button:hover:not(:disabled),.aegis .actions .current{background:color-mix(in srgb,var(--color) 16%,transparent);color:var(--color);border-color:var(--color);opacity:1}
+.contain .error{margin:10px 0 0}
+.aegis pre{font-size:12px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow-y:auto;padding:12px;border-radius:8px;background:#0c0c13;color:#cfcfe1;margin:8px 0;text-align:left}
+.timeline{border-left:1px solid var(--hi);padding-left:20px;margin-left:4px}
+.timeline>div{position:relative;padding-bottom:12px}
+.timeline>div:before{content:"";position:absolute;top:6px;left:-24px;width:7px;height:7px;background:var(--accent);border-radius:10px;box-shadow:0 0 8px var(--deep)}
+.timeline time,.replay time,.turns time{font-size:11px;color:var(--sub)}
+.timeline strong{display:block;margin-top:3px;font-size:13px}
+.replay input{margin:10px 0}
+.turns{display:flex;flex-direction:column;gap:10px;overflow:auto;max-height:55vh;margin-top:14px}
+.turns .rowtext{font-size:12px;color:var(--sub)}
+.turns>div{max-width:92%;flex-shrink:0;min-width:0}
+.turns .reply{align-self:flex-end}
+.turns .reply pre{background:var(--tint);border:1px solid color-mix(in srgb,var(--accent) 25%,transparent)}
+.turns .reply .rowtext{justify-content:flex-end;color:var(--accent)}
+.conversation{margin:10px 0}
+.conversation>.between{flex-wrap:wrap;font-size:13px}
+.split{display:grid;grid-template-columns:minmax(280px,1fr) minmax(0,2.2fr);gap:var(--space);align-items:start}
+.split .card:first-child{overflow:auto;max-height:80dvh}
+.split .event{padding-inline:19px}
+.split .rightText{font-size:12px;color:var(--sub)}
+.split header,.analytic header{border-bottom:1px solid var(--line)}
+.statusRow{margin-bottom:12px;text-transform:capitalize}
+.settings>label{display:flex;justify-content:space-between;align-items:center;gap:15px;font-size:13px;min-height:53px;border-bottom:1px solid var(--line)}
+.settings label input:not([type=checkbox]){width:55%}
+.themes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.aegis .themes button{border:1px solid var(--line);font-size:12px;background:var(--soft);border-radius:12px;padding:6px 6px 10px;color:var(--sub)}
+.themes button span{display:grid;place-items:center;height:60px;border-radius:7px;margin-bottom:8px}
+.themes button svg{color:white;filter:drop-shadow(0 2px 3px #0007)}
+.aegis .themes button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--tint)}
+.aegis .themes button:hover{border-color:var(--accent)}
+.analytic,.trapGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space)}
+.wide{grid-column:1/-1}
+.big{font:700 26px Space;letter-spacing:-.04em;overflow-wrap:anywhere}
+.histogram{display:flex;align-items:end;height:145px;gap:1%;margin:33px 0 9px}
+.histogram>div{flex:1;position:relative;background:linear-gradient(var(--accent),var(--tint));border-radius:4px 4px 0 0}
+.histogram small{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:10px;padding-bottom:4px}
+.barLine{display:grid;grid-template-columns:125px 1fr 28px;align-items:center;gap:14px;margin:12px 0;font-size:13px;color:var(--sub)}
+.barLine>div{height:8px;width:100%}
+.barLine b{text-align:right}
+.chips{flex-wrap:wrap}
+.traptools{margin-bottom:20px}
+.aegis .traptools .tabs{padding:0}
+.trapCard{padding:22px;overflow-wrap:anywhere}
+.trapCard .iconbox{width:42px;height:42px}
+.trapCard h2{font-size:20px;margin-top:17px}
+.secret{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:10px;padding:7px 12px;margin-bottom:20px;font-size:13px;background:#0d0e16}
+.aegis .form{display:grid;gap:14px}
+.form label{display:grid;gap:7px;font-size:13px;color:var(--sub)}
+.aegis .form p{margin:0}
+.form .button{margin-top:9px}
+.fullmap .mapcard{height:clamp(420px,70dvh,940px)}
+.fullmap .chips{margin-top:18px}
+.arrange{flex:1;min-height:0;--color-signal:var(--accent);--color-hull:var(--panel);--color-raised:var(--soft)}
+.arrange>section{height:100%}
+.arrange>section>header{display:none}
+.aegis .arrange button{color:var(--fg)}
+.presenting .workspace{padding-inline:2vw}
+.presentationGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(325px,28vw);gap:var(--space);grid-template-rows:minmax(0,1fr) auto;height:calc(100dvh - 138px);min-height:520px}
+.stageInfo{display:flex;flex-direction:column}
+.stageInfo .inside{overflow:auto;flex:1;min-height:140px}
+.stageInfo .big{font-size:21px}
+.stageInfo pre{max-height:130px}
+.stageCaption{grid-column:1/-1;text-align:center;background:var(--tint);border:1px solid var(--line);color:var(--accent);border-radius:12px;padding:13px;font-size:17px}
+.aegis[data-density=Compact]{--space:10px;--pad:16px}
+[data-density=Compact] .metric{padding:10px 15px}
+[data-density=Compact] .metric strong{margin:5px 0;font-size:26px}
+[data-density=Compact] .event{padding-block:7px;min-height:52px}
+[data-density=Compact] .queue td{height:39px}
+[data-density=Compact] header{min-height:46px}
+[data-density=Compact] .top{height:66px}
+[data-motion=Subtle] :is(.float,.orbit,.connection b){animation:none}
+[data-motion=Off] *{transition:none!important;animation:none!important}
+[data-motion=Off] :is(.dot,.trace){display:none}
+@media(prefers-reduced-motion:reduce){.aegis *{animation:none!important;transition:none!important}.diagram :is(.dot,.trace){display:none}}
+@media(min-width:1650px){
+  .aegis{font-size:16px}.aegis h2{font-size:20px}.aegis nav button,.aegis .navExtra,.aegis .metric .rowtext,.aegis .itemText strong,.aegis .queue td{font-size:15px}
+  .aegis .event{min-height:77px}.aegis header{min-height:63px}.queue td{height:55px}
+}
+@media(max-height:820px) and (min-width:961px){
+  .aegis{--space:13px;--pad:21px}.top{height:68px}.brand{height:75px}.aegis nav small{margin-top:18px}
+  .aegis .metric{padding:11px 16px}.metric strong{margin:6px 0 3px;font-size:28px}.aegis header{min-height:46px}
+  .overview{height:clamp(328px,46vh,377px)}.legend{min-height:32px}.queue td{height:43px}.queue th{height:30px}
+  .aegis .event{min-height:58px;padding-block:9px}.aegis nav button{min-height:39px}
+  .asideBottom{padding-top:15px}.aegis .analyst{margin-top:8px;padding-top:13px}
+  .presentationGrid{height:calc(100dvh - 96px)}
+}
+@media(max-width:1199px){
+  .aegis{--rail:76px;--pad:18px;--space:13px}.aegis aside{padding:0 13px}.aegis .brand{font-size:0;padding:0;justify-content:center;gap:0}
+  .aegis aside :is(.brand span,nav small,nav button span,em,.navExtra span,.analyst .itemText,.modeBox span,.modeBox svg:last-child,kbd){display:none}
+  .aegis aside button{justify-content:center}
+  .aegis nav>div:nth-child(5){margin-top:24px}.overview{grid-template-columns:minmax(0,1fr) 295px}
+  .aegis .metric{padding-inline:14px}.rings,.honey{scale:.85}.metric .hint{font-size:11px}
+  .queue :is(th,td){padding-inline:12px}
+}
+@media(max-width:960px){
+  .overview{height:auto;grid-template-columns:1fr}.overview .mapcard{height:clamp(355px,50vw,480px)}.stream{height:315px}
+  .clock,.searchButton kbd{display:none}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .aegis .metric{padding:13px 17px}.metric strong{margin:6px 0 3px}
+  .presentationGrid,.split{display:flex;flex-direction:column;height:auto}.presentationGrid .mapcard{min-height:440px}.split .card:first-child{max-height:284px}
+  .aegis .analytic{grid-template-columns:1fr}.barLine{grid-template-columns:120px 1fr 25px}
+  .queue:not(.full) :is(th,td):nth-child(5){display:none}
+  .queue.full header{flex-wrap:wrap;padding-block:14px}
+  .fullmap .mapcard{height:60vh}
+}
+@media(max-width:730px){
+  .aegis{--pad:13px;--space:12px}.top{height:72px;gap:6px}.top .left{gap:7px;flex-wrap:wrap}.aegis h1{font-size:21px}
+  .aegis .hamburger{display:block}.aegis.presenting .hamburger{display:none}
+  .aegis aside{position:fixed;inset:0 auto 0 0;width:238px;display:none;padding:0 14px}
+  .aegis.menuOpen aside{display:flex}.aegis.menuOpen .shade{display:block;background:#0009;position:fixed;inset:0;z-index:5}
+  .aegis aside :is(.brand span,nav small,nav button span,em,.navExtra span,.analyst .itemText,.modeBox span,.modeBox svg:last-child,kbd){display:block}
+  .aegis aside button{justify-content:flex-start}.aegis .brand{justify-content:flex-start;gap:8px;font-size:26px;height:68px}
+  .aegis .modeBox svg:last-child{margin-left:auto}
+  .tools{gap:5px}.aegis .tools .button,.aegis .tools .iconbtn,.aegis .searchButton{width:32px;height:32px;padding:0}.present span{display:none}
+  .aegis .connection{font-size:10px;padding:4px 7px}
+  .aegis .metric{padding:11px 12px}.metric .rowtext{font-size:12px;gap:6px}.spark{width:32%;bottom:28%}
+  .rings,.honey{scale:.64;right:2%;bottom:19%}.aegis .metric .hint{font-size:10.5px}.metric .spark{bottom:25%;width:30%}
+  .aegis .card{border-radius:13px}.aegis h2{font-size:16px;gap:7px}.aegis header{min-height:48px;padding:0 12px}
+  .aegis .overview .mapcard,.presentationGrid .mapcard,.aegis .fullmap .mapcard{flex-shrink:0;height:clamp(270px,57vw,385px);min-height:0}
+  .legend{gap:12px;font-size:11px;padding:0 13px;justify-content:space-between}.legend small{display:none}.legend span{font-size:10px}
+  .aegis .zoom{right:6px;top:5px}.aegis .zoom .iconbtn{width:24px;height:24px}.zoom svg{height:13px}
+  .aegis .envName{font-size:11px}.mapcard header .align{gap:3px}
+  .aegis .trapGrid{grid-template-columns:1fr}.inside,.form,.identity,.settings,.tabBody,.contain{padding:15px}
+  .aegis .tabs{gap:15px;padding-inline:15px}
+  .aegis .queue :is(table,tbody){display:block}.aegis .queue thead{display:none}
+  .aegis .queue tr{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px;padding:14px}
+  .aegis .queue td{padding:0;height:auto;width:auto}
+  .aegis .queue td:first-child{grid-area:1/1}.queue .sourcecell{padding:0;font-size:12px}
+  .aegis .queue td:nth-child(2){grid-area:2/1;font-size:12px}.aegis .queue td:nth-child(3){grid-area:2/2;font-size:12px}
+  .aegis .queue td:nth-child(4){grid-area:1/2}.aegis .queue td:nth-child(5){display:none}
+  .aegis .queue td:last-child{grid-area:1/3/3/4}.risk{gap:6px}.risk span{width:40px}
+  .aegis .queue.full header{padding-block:16px}.aegis .full .searchBox{margin-inline:14px}
+  .aegis .actions .button{font-size:12px;gap:5px}
+  .aegis .traptools .tabs{gap:8px;padding:0}.aegis .traptools .tabs button{font-size:12px}
+  .aegis .traptools .button{padding:0 9px}
+}
+@media(max-width:500px){
+  .aegis .top{height:77px;position:relative}.top .left{align-content:center;max-width:calc(100% - 109px);min-height:60px;gap:1px 5px}
+  .aegis .top .left{display:grid;grid-template-columns:32px minmax(0,1fr);gap:3px 6px;min-height:unset}
+  .aegis .top .left :is(.hamburger,.logo){grid-row:1/3}
+  .aegis .top .connection{grid-area:2/2;margin:0}
+  .aegis .top h1{white-space:nowrap;letter-spacing:-.04em}
+  .aegis h1{font-size:19px}.aegis .mapcard .miniHex{display:none}
+  .aegis .diagram{width:calc(100% - 16px);left:0}
+  .aegis .zoom{right:4px}.aegis .zoom .iconbtn{width:21px}
+  .aegis .metric strong{font-size:24px}.metric .iconbox{height:24px;width:24px}
+  .aegis .queue .sourcecell small{font-size:9px}
+  .aegis .queue .mini{padding-inline:6px}.aegis .queue .mini svg{display:none}
+  .aegis .tabs{gap:13px}.aegis .tabs button{font-size:12px}.aegis .top .left .logo{width:27px}
+}
+@media(max-width:380px){
+  .aegis h1{font-size:clamp(15px,4.6vw,17px)}.aegis .envName{display:none}.aegis .metric .iconbox,.aegis .actions svg{display:none}.metric .rings,.metric .honey,.metric .spark{display:none}
+  .aegis .risk span{display:none}.aegis .queue .sourcecell small{display:none}
+}
+.aegis .profiles header{flex-wrap:wrap;padding-block:12px}
+.profileGroup{padding:13px 0;border-top:1px solid var(--line)}
+.profileGroup .chips{margin:10px 0 0}
+
+/* Pixel mode shares the six palettes with Classic. Body copy stays in Inter. */
+@font-face{font-family:"Aegis Pixel";src:url(/type/AegisPixel.woff) format("woff");font-style:normal;font-weight:100 900;font-display:swap}
+.aegis{
+  --pixel:"Aegis Pixel",var(--mono);
+  --px-light:color-mix(in srgb,var(--accent) 36%,white);
+  --px-shadow:color-mix(in srgb,var(--deep) 48%,#1e193b);
+}
+.skinPicker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.aegis .skinPicker button{
+  min-height:68px;display:flex;align-items:center;justify-content:center;gap:13px;
+  background:var(--soft);color:var(--sub);border:1px solid var(--hi);border-radius:10px;
+}
+.skinPicker button:first-child{font:20px var(--pixel)}
+.aegis .skinPicker button:is(:hover,[aria-pressed=true]){background:var(--tint);color:var(--accent);border-color:var(--accent)}
+.sprite,.pixelGlyph{image-rendering:pixelated;shape-rendering:crispEdges;flex-shrink:0}
+.aegis[data-skin=pixel]{
+  --bg:#0c0b16;--line:color-mix(in srgb,var(--accent) 14%,#1e1d2b);--hi:#544f70;
+  --panel:color-mix(in srgb,var(--deep) 4%,#151421);--soft:#222034;--fg:#f5f2ff;
+  --sub:#bcb9d3;--dim:#a19fbd;--mint:#60edbf;--amber:#ffc670;--red:#ff8390;--sky:#87d4ff;
+  --edge:color-mix(in srgb,var(--accent) 10%,var(--line));
+  --drop:#080711;--tile:color-mix(in srgb,var(--accent) 8%,var(--panel));
+  --inset:inset 0 2px 0 #ffffff09,inset 0 -2px 0 #07071166;
+  background:var(--bg);
+}
+.aegis[data-skin=pixel] :is(button,.card,.avatar,.searchBox,pre,.stageCaption,select,input,.pill,.pill b,.connection b,.legend b,.iconbox,.rightText b,.brand span,.counter,kbd,nav em,.zoom,.form,.modal,.profileCard,.replay,.signal,.toast,.warning,.error,.secret,.trapCard,.themes button span,.risk span,.risk i,.meter i,.meter>div:last-child,.barLine i,.barLine>div,.histogram>div,.timeline>div:before){border-radius:0}
+.aegis[data-skin=pixel] input[type=checkbox]:after{border-radius:0}
+.aegis[data-skin=pixel] :focus-visible{outline-offset:1px}
+.aegis[data-skin=pixel] :is(h1,h2,h3,.big){font-family:var(--pixel);letter-spacing:0;font-weight:400}
+.aegis[data-skin=pixel] h1{font-size:clamp(28px,2.45vw,39px);color:#faf8ff;text-shadow:0 3px var(--px-shadow)}
+.aegis[data-skin=pixel] h2{font-size:21px}
+.aegis[data-skin=pixel] h3{font-size:19px}
+.aegis[data-skin=pixel] .profileCard h2{font-size:24px}
+.aegis[data-skin=pixel] .identity h2,.aegis[data-skin=pixel] .stageInfo .big{font:20px/1.25 var(--mono)}
+.aegis[data-skin=pixel] :is(.button,.searchButton,.tools .iconbtn,.envName,select){box-shadow:var(--inset),0 2px var(--drop);border-color:var(--edge)}
+.aegis[data-skin=pixel] :is(.button,.searchButton,.tools .iconbtn,.envName):hover:not(:disabled){border-color:var(--accent)}
+.aegis[data-skin=pixel] .button.present,.aegis[data-skin=pixel] .button.primary{
+  background:var(--accent);color:#17112b;border:1px solid var(--px-light);
+  box-shadow:inset 0 -3px #18003142,0 3px var(--px-shadow);font-weight:700;
+}
+.aegis[data-skin=pixel] :is(.button.present,.button.primary):hover:not(:disabled){background:var(--px-light);color:#100e20}
+.aegis[data-skin=pixel] :is(.button,.iconbtn,.searchButton):active:not(:disabled){box-shadow:none;transform:translateY(2px)}
+.aegis[data-skin=pixel] :is(.connection,.pill){font-family:var(--mono);box-shadow:none;border-color:transparent}
+.aegis[data-skin=pixel] .connection b{box-shadow:none;animation:pixelSignal 2.8s steps(1,end) infinite}
+.aegis[data-skin=pixel] .card{
+  border:1px solid var(--edge);position:relative;
+  box-shadow:inset 0 2px 0 #ffffff07,0 3px 0 var(--drop),2px 0 var(--drop);
+}
+.aegis[data-skin=pixel] :is(.card,dialog)>.dialogHead,
+.aegis[data-skin=pixel] .card>header{background:var(--tile);border-bottom:1px solid var(--edge)}
+.aegis[data-skin=pixel] .card>header h2 .pixelGlyph{width:17px;height:17px}
+.aegis[data-skin=pixel] aside{background:#12111f;border-right:2px solid var(--line)}
+.aegis[data-skin=pixel] .logo{filter:none}
+.aegis[data-skin=pixel] .brand{font:27px/1 var(--pixel);letter-spacing:0;text-transform:uppercase;color:var(--accent);gap:6px;padding-inline:5px 0}
+.aegis[data-skin=pixel] .brand .logo{width:36px;height:36px}
+.aegis[data-skin=pixel] .brand span{border:0;background:var(--tint);font:12px/1 var(--mono);padding:4px;color:var(--px-light)}
+.aegis[data-skin=pixel] nav small{font:11px/1.45 var(--mono);color:var(--dim);letter-spacing:.14em}
+.aegis[data-skin=pixel] nav button[aria-current]{
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 34%,transparent);
+  background:color-mix(in srgb,var(--deep) 19%,var(--panel));color:var(--px-light);
+}
+.aegis[data-skin=pixel] nav button[aria-current]:before{height:100%;width:3px;background:var(--accent);border-radius:0;box-shadow:none}
+.aegis[data-skin=pixel] nav button[aria-current] svg{color:var(--accent)}
+.aegis[data-skin=pixel] nav button svg,.aegis[data-skin=pixel] .navExtra svg{width:17px;height:17px}
+.aegis[data-skin=pixel] .avatar{background:var(--accent);box-shadow:var(--inset);font:19px/1 var(--pixel)}
+.aegis[data-skin=pixel] .modeBox{background:var(--panel);border:1px solid var(--edge)}
+.aegis[data-skin=pixel] .metric{
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  background:var(--panel);padding-block:16px 14px;padding-inline:clamp(14px,1.4vw,26px);
+}
+.aegis[data-skin=pixel] .metric:hover{border-color:var(--color);background:var(--tile)}
+.aegis[data-skin=pixel] .metric .rowtext>span{color:var(--sub);line-height:18px;font-size:13px;font-weight:500}
+.aegis[data-skin=pixel] .metric strong{font:clamp(32px,2.6vw,45px)/1 var(--pixel);color:var(--fg);margin:7px 0 4px;letter-spacing:0}
+.aegis[data-skin=pixel] .metric em{font:19px/1 var(--pixel);color:var(--sub)}
+.metricArt{position:absolute;right:7%;top:21%;width:clamp(40px,22%,68px);height:auto;aspect-ratio:1;pointer-events:none}
+.pixelMeter{height:10px;display:flex;align-items:flex-end;width:100%;gap:3px;margin-top:8px}
+.pixelMeter i{background:var(--color);flex:1;min-width:1px}
+.aegis[data-skin=pixel] .event .iconbox{background:transparent;width:28px;height:28px;border:none}
+.aegis[data-skin=pixel] .event .iconbox svg{width:22px;height:22px}
+.aegis[data-skin=pixel] .itemText strong{font-weight:600}
+.aegis[data-skin=pixel] .rightText b{border:0}
+.aegis[data-skin=pixel] .queue th{background:#151422;font-family:var(--mono)}
+.aegis[data-skin=pixel] :is(.meter>div:last-child,.risk span,.barLine>div){background-color:#34324a;mask-image:repeating-linear-gradient(to right,#000 0 6px,transparent 6px 8px)}
+.aegis[data-skin=pixel] .queue :is(td,th){font-variant-numeric:tabular-nums}
+.aegis[data-skin=pixel] .histogram>div{background:var(--accent)}
+.aegis[data-skin=pixel] .mapcard{background:var(--panel)}
+.aegis[data-skin=pixel] .art{
+  background:linear-gradient(to top,color-mix(in srgb,var(--deep) 12%,#10101f),#121021 56%,#100f1f);
+}
+.aegis[data-skin=pixel][data-grid=on] .art:before{
+  background:linear-gradient(#b1a5ff0a 1px,transparent 1px),linear-gradient(90deg,#b1a5ff0a 1px,transparent 1px);
+  background-size:22px 22px;mask-image:none;
+}
+.aegis[data-skin=pixel] .diagram .stationTitle{font:21px var(--pixel);letter-spacing:0;fill:var(--fg)}
+.aegis[data-skin=pixel] .diagram .map-sub{font:14px var(--mono);fill:var(--sub)}
+.aegis[data-skin=pixel] .diagram .subip{font:14px var(--font);fill:var(--sub)}
+.aegis[data-skin=pixel] .diagram .ip{font:14px var(--mono);letter-spacing:-.3px}
+.aegis[data-skin=pixel] .pixelTarget:is(:hover,:focus-visible) text{fill:white}
+.aegis[data-skin=pixel] .pixelTarget:is(:hover,:focus-visible) path{stroke-opacity:1}
+.aegis[data-skin=pixel] .pixelTarget:is(:hover,:focus-visible) .equipment{transform:translateY(-4px)}
+.aegis[data-skin=pixel] .pixelTarget:focus-visible{outline:2px dashed var(--accent)}
+.aegis[data-skin=pixel] .pixelTarget:hover .stationTitle{fill:var(--accent)}
+.aegis[data-skin=pixel] .twinkle{animation:pixelSignal 2.8s steps(1,end) infinite}
+.aegis[data-skin=pixel] .cursorBlock{animation:pixelSignal 1.5s steps(1,end) infinite}
+.aegis[data-skin=pixel] .equipment.portal{animation:levitate 4s steps(3,end) infinite}
+@keyframes pixelSignal{0%,100%{opacity:0}40%{opacity:1}}
+@keyframes levitate{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.aegis[data-skin=pixel][data-motion=Subtle] :is(.twinkle,.connection b,.cursorBlock,.equipment.portal){animation:none}
+.aegis[data-skin=pixel] .cursorBlock{opacity:0}
+.aegis[data-skin=pixel][data-density=Compact] .metric{padding-block:9px}
+.aegis[data-skin=pixel][data-density=Compact] .metric strong{font-size:30px}
+.aegis[data-skin=pixel][data-density=Compact] .pixelMeter{margin-top:2px}
+@media(max-height:820px) and (min-width:961px){
+  .aegis[data-skin=pixel] .metric{padding-block:10px}
+  .aegis[data-skin=pixel] .metric strong{font-size:32px;margin:4px 0 2px}
+  .pixelMeter{margin-top:5px}
+}
+@media(max-width:1199px) and (min-width:731px){
+  .aegis[data-skin=pixel] .brand{font-size:0;gap:0;padding:0}
+}
+@media(max-width:1000px){
+  .aegis[data-skin=pixel] h1{font-size:26px}
+  .aegis[data-skin=pixel] .metric{padding-block:11px}
+  .aegis[data-skin=pixel] .metric strong{font-size:31px}
+  .metricArt{width:42px}
+}
+@media(max-width:730px){
+  .aegis[data-skin=pixel] h1{font-size:22px}
+  .aegis[data-skin=pixel] h2{font-size:18px}
+  .aegis[data-skin=pixel] .metric{padding:10px 12px}
+  .aegis[data-skin=pixel] .metric strong{font-size:27px;margin:4px 0}
+  .aegis[data-skin=pixel] .metric .rowtext>span{font-size:12px}
+  .aegis[data-skin=pixel] .metric em{font-size:15px}
+  .metricArt{width:38px}
+  .pixelMeter{margin-top:4px;gap:2px}
+}
+@media(max-width:500px){
+  .aegis[data-skin=pixel] h1{font-size:clamp(16px,4.85vw,22px)}
+  .aegis[data-skin=pixel] .metric{padding:9px 10px}
+  .aegis[data-skin=pixel] .metric strong{font-size:25px}
+  .metricArt{width:32px;top:23px}
+  .aegis[data-skin=pixel] .top .left .logo{height:28px}
+  .aegis[data-skin=pixel] .mapcard header .align{gap:2px}
+}
+@media(max-width:360px){
+  .aegis[data-skin=pixel] h1{font-size:14px}
+  .metricArt{width:26px;top:24px}
+  .aegis[data-skin=pixel] .metric strong{font-size:21px}
+  .aegis[data-skin=pixel] .metric .hint{font-size:10px}
+}
+
+@media(max-width:600px){
+  .aegis[data-skin=pixel] :is(.overview,.fullmap,.presentationGrid) .mapcard{height:calc(92vw + 64px)}
+  .aegis[data-skin=pixel] .diagram{width:100%}
+  .aegis[data-skin=pixel] .diagram .stationTitle{font-size:19px}
+  .aegis[data-skin=pixel] .diagram .ip{font-size:14px}
+  .aegis[data-skin=pixel] .diagram .subip{font-size:13.5px}
+}
