@@ -2,7 +2,7 @@
 
 | Folder | Owner |
 |---|---|
-| `backend/`, `shared/schemas/`, `docker-compose.yml` | Backend & Integration Lead |
+| `backend/`, `shared/schemas/`, `docker-compose.yml` | Backend & Integration Lead | burr |
 | `frontend/` | Priyanshu |
 | `redteam/` | Ray |
 | `target-app/`, `docs/` | Bhumi |
