@@ -86,3 +86,11 @@
 - Gotcha: `pytest backend target-app` in one command fails at collection (`No module named 'app.db'`), because both folders have a package named `app`. Run pytest once inside each folder.
 - Gotcha: `customer` needs the seeded demo password (prompt or `AEGIS_DEMO_PASSWORD`) and an idle stack.
 - Next: timed stage rehearsal with Bhumi. Optional: root README and UI polish.
+
+## Docs: root README rewrite
+- Branch: `main` (uncommitted). Status: partial (not yet viewed on GitHub).
+- Files: `README.md` (overview, diagrams, traps, dashboard, setup, API, tests, limits, team).
+- Passed: 68 target-app, 24 red-team, 23 frontend, 6 schema tests. Backend 444 of 445.
+- Blocker: `test_huge_query_stays_under_30ms` fails on this machine (31.7 ms in the full run). It passed in earlier runs. Check it on the demo laptop when idle.
+- Gotcha: the frontend `coalesce` test is timing-sensitive. It failed once under load and passed on rerun.
+- Next: review and commit, then add dashboard screenshots to the README.
